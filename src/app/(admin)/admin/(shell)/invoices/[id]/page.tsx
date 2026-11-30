@@ -1,3 +1,4 @@
+import { MilestoneInvoiceEdit } from '@/components/admin/BillingPlanPanel'
 import { canReviseInvoice } from '@/lib/commercial-revision'
 import { notFound } from 'next/navigation'
 import { cancelPaymentAction, confirmPaymentAction, ensurePrepaymentAction, invoiceStatusAction, sendInvoiceAction } from '@/actions/finance'
@@ -46,6 +47,7 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
           <strong>Issued:</strong> {inv.issuedAt as string} · <strong>Due:</strong> {inv.dueAt as string}</p>
         <p className="mini">{quotation ? <>Quotation <a href={`/admin/quotations/${quotation.id}`}>{quotation.number as string}</a> ({QUOTATION_LABEL[quotation.status as string] ?? (quotation.status as string)}){lead ? <> · from lead <a href={`/admin/leads/${lead.id}`}>{(lead.reference as string) || `#${lead.id}`}</a></> : null}</> : 'Made before invoices were linked to a quotation'}
           {billedDeliveries.length ? <> · Delivery notes: {billedDeliveries.map((d, k) => <span key={d.id as number}>{k ? ', ' : ''}<a href={`/admin/deliveries/${d.id}`}>{d.number as string}</a>{links.find((l) => l.deliveryId === d.id)?.releasedAt ? ' (released)' : ''}</span>)}</> : null}</p>
+        {inv.billingMilestoneId ? <p className="note">Milestone billing · <a href={`/admin/quotations/${inv.quotationId}`}>View contract payment schedule and reconciliation</a></p> : null}
         {shipment.length ? <p className="mini muted">{shipment.join(' · ')}</p> : null}
         <table><thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
           {items.map((i) => <tr key={i.id as number}><td>{i.description as string}</td><td>{i.quantity as string}</td><td>{i.unit as string}</td><td>{money(i.priceMinor as number, cur)}</td><td>{money(i.amountMinor as number, cur)}</td></tr>)}
@@ -77,13 +79,15 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
         </div>
         {inv.recreatedFromId? <p className="mini muted">Recreated from <a href={`/admin/invoices/${inv.recreatedFromId}`}>original invoice</a>.</p>:null}
         <div className="inline-actions">
-          {canReviseInvoice(inv.status, 'edit') && <a className="button-outline" href={`${here}/edit`}>Edit draft</a>}
-          {canReviseInvoice(inv.status, 'recreate') && <a className="button-outline" href={`${here}/recreate`}>Recreate invoice</a>}
+          {!inv.billingMilestoneId && canReviseInvoice(inv.status, 'edit') && <a className="button-outline" href={`${here}/edit`}>Edit draft</a>}
+          {!inv.billingMilestoneId && canReviseInvoice(inv.status, 'recreate') && <a className="button-outline" href={`${here}/recreate`}>Recreate invoice</a>}
           {status === 'draft' ? <PendingForm action={invoiceStatusAction}><input type="hidden" name="record" value={id} /><Back to={here} /><AsyncButton className="button" name="action" value="issue">Issue invoice</AsyncButton></PendingForm> : null}
           {['draft', 'issued'].includes(status) ? <PendingForm action={invoiceStatusAction}><input type="hidden" name="record" value={id} /><Back to={here} /><AsyncButton className="button-outline" name="action" value="void">Void</AsyncButton></PendingForm> : null}
           <a className="button-outline" href={fileHref(`/admin/invoices/${id}/pdf`, inv.number as string)} target="_blank" rel="noopener">Download PDF ↗</a>
           {!['draft', 'void'].includes(status) ? <PendingForm action={sendInvoiceAction}><input type="hidden" name="record" value={id} /><Back to={here} /><AsyncButton className="button-outline">Kirim Invoice &amp; Pre-Payment Receipt</AsyncButton></PendingForm> : null}
         </div>
+        {inv.billingMilestoneId && status==='draft' ? <MilestoneInvoiceEdit invoice={inv}/> : null}
+        {inv.billingMilestoneId && status==='void' ? <p><a className="button-outline" href={`/admin/quotations/${inv.quotationId}`}>Recreate from payment schedule</a></p> : null}
         {open ? <><hr /><RecordPaymentForm invoiceId={id} currency={cur} today={today()} banks={accounts} /></> : null}
         <p className="note mini">Sending the invoice and its pre-payment receipt is not a payment: the balance changes only when a recorded payment is confirmed as funds received.</p>
         <h3 style={{ marginTop: 25 }}>Payments</h3>

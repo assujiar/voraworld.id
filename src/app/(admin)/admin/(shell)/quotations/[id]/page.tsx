@@ -1,3 +1,4 @@
+import { BillingPlanPanel, getBillingPlan } from '@/components/admin/BillingPlanPanel'
 import { today } from '@/server/dates'
 import { canReviseQuotation } from '@/lib/commercial-revision'
 import { notFound } from 'next/navigation'
@@ -24,6 +25,7 @@ export default async function QuotationDetail({ params, searchParams }: { params
   const invoices = await many('invoices', (f) => f.eq('quotation_id', id).order('id', { ascending: false }), 'id,number,status,total_minor,outstanding_minor,currency', 100)
   const items = await many('quotation_items', (f) => f.eq('quotation_id', id).order('id'))
   const approvals = await many('quotation_approvals', (f) => f.eq('quotation_id', id).order('id', { ascending: false }), '*', 20)
+  const billing = q.status === 'validated' ? await getBillingPlan(id) : null
   const cur = q.currency as string
   const here = `/admin/quotations/${id}`
   return (
@@ -65,11 +67,12 @@ export default async function QuotationDetail({ params, searchParams }: { params
           <AsyncButton className="button">{q.status === 'rejected' ? 'Send again for customer approval' : 'Send quotation for customer approval'}</AsyncButton>
         </PendingForm>
       ) : null}
+      {billing && <BillingPlanPanel quotation={q} summary={billing}/>}
       <div className="admin-panel"><h4>Related records</h4>
         {q.status === 'validated' ? (
           <div className="inline-actions" style={{ marginBottom: 10 }}>
             <a className="button" href={`/admin/deliveries/new?customer=${q.customerId}&quotation=${id}`}>New delivery note</a>
-            <a className="button-outline" href={`/admin/invoices/new?customer=${q.customerId}&quotation=${id}`}>New invoice</a>
+            {!billing?.rows.length && <a className="button-outline" href={`/admin/invoices/new?customer=${q.customerId}&quotation=${id}`}>New invoice</a>}
           </div>
         ) : <p className="mini muted">Delivery notes and invoices can be made once the quotation is validated.</p>}
         <div className="dashboard-split">

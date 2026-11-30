@@ -146,3 +146,8 @@ WHERE n.nspname='public' AND p.proname IN ('agent_ai_set_key','agent_ai_remove_k
 SELECT count(*) AS published_seed_articles, count(*) FILTER(WHERE length(body_en)>30 AND length(body_id)>30) AS bilingual_articles
 FROM agent_knowledge WHERE seed_key IS NOT NULL AND status='published';
 SELECT count(*) AS published_seed_chunks FROM agent_knowledge_chunks c JOIN agent_knowledge a ON a.id=c.document_id WHERE a.seed_key IS NOT NULL AND a.status='published';
+
+-- Milestone billing: access restricted to the server, no rows seeded.
+SELECT to_regclass('public.billing_milestones') IS NOT NULL AS billing_milestones_exists,
+       EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='invoices' AND column_name='billing_milestone_id') AS invoice_allocation_exists;
+SELECT proname, NOT has_function_privilege('anon',oid,'EXECUTE') AS anon_blocked, NOT has_function_privilege('authenticated',oid,'EXECUTE') AS authenticated_blocked FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN ('billing_plan_save','billing_invoice_create','billing_invoice_edit','billing_plan_summary');

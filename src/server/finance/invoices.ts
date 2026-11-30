@@ -35,6 +35,7 @@ export async function createInvoice(actorId: number, input: InvoiceInput, revisi
   const lines = chargeLines(input.rows)
   const ids = input.bankAccountIds
   if (new Set(ids).size !== ids.length || ids.length > MAX_BANKS) throw new ActionError(`Select at most ${MAX_BANKS} distinct bank accounts`)
+  if (input.quotationId && await one('billing_milestones', q => q.eq('quotation_id',input.quotationId),'id')) throw new ActionError('Use the payment milestone schedule on this quotation')
   if (!input.quotationId) throw new ActionError('Select one of the customer\'s validated quotations')
   if (!input.deliveryIds.length) throw new ActionError('Select at least one delivery note to bill')
   if (input.deliveryIds.length > MAX_DELIVERIES) throw new ActionError(`An invoice bills at most ${MAX_DELIVERIES} delivery notes`)

@@ -394,3 +394,45 @@ describe('safeguards', () => {
     expect(closed).toEqual([])
   })
 })
+
+// Runs only with the existing isolated database integration suite, never against production.
+describe('milestone billing',()=>{
+ it('bills 50% at pickup and 50% after POD without double charging, and reconciles cleared payments',async()=>{
+  const customerId=await saveCustomer(actor,null,company('PT Milestone Test'))
+  const rows=[{description:'Freight',quantity:'1',unit:'shipment',price:'10000000'}]
+  const q=await quotation(customerId,rows); await validate(q)
+  const plan=JSON.stringify([{label:'Pickup',trigger_kind:'pickup',basis_points:5000},{label:'Final',trigger_kind:'delivered',basis_points:5000}])
+  await sql`select billing_plan_save(${actor},${q},${plan}::jsonb,true)`
+  const milestones=await sql`select id,total_minor from billing_milestones where quotation_id=${q} order by position`
+  expect(milestones.map(m=>Number(m.totalMinor))).toEqual([5000000,5000000])
+  const [bank]=await sql`select id from bank_accounts order by id limit 1`
+  const first=milestones[0].id as number, last=milestones[1].id as number, bankId=bank.id as number
+  await expect(sql`select billing_invoice_create(${actor},${first},null,${bankId},true)`).rejects.toThrow()
+  const d=await createDelivery(actor,note(customerId,q)); await setDeliveryStatus(actor,d,'issue')
+  const event=JSON.stringify({event_key:`manual:${randomBytes(12).toString('hex')}`,status_code:'PICKED_UP',event_at:new Date(Date.now()-1000).toISOString(),location:'Jakarta',public_visible:false,notify_requested:false})
+  await sql`select shipment_add_event(${actor},${d},${event}::jsonb)`
+  const [a]=await sql`select billing_invoice_create(${actor},${first},null,${bankId},true) as id`; const advance=a.id as number
+  await expect(sql`select billing_invoice_create(${actor},${first},null,${bankId},true)`).rejects.toThrow()
+  await expect(sql`select billing_plan_save(${actor},${q},${plan}::jsonb,true)`).rejects.toThrow()
+  await setInvoiceStatus(actor,advance,'issue'); await payAndReceive(advance,'5000000')
+  await expect(sql`select billing_invoice_create(${actor},${last},null,${bankId},true)`).rejects.toThrow()
+  const [delivery]=await sql`select capture_token from deliveries where id=${d}`; await submitProof(proof(delivery.captureToken as string),BASE)
+  await rejects(createInvoice(actor,invoiceOf(customerId,q,[d],rows)),/milestone schedule/i)
+  const [f]=await sql`select billing_invoice_create(${actor},${last},null,${bankId},true) as id`; const final=f.id as number
+  expect(Number((await sql`select total_minor from invoices where id=${final}`)[0].totalMinor)).toBe(5000000)
+  expect(await sql`select id from invoice_delivery_notes where invoice_id=${final} and delivery_id=${d} and released_at is null`).toHaveLength(1)
+  await setInvoiceStatus(actor,final,'issue'); await payAndReceive(final,'5000000')
+  const [s]=await sql`select billing_plan_summary(${q}) as summary`; expect(s.summary).toMatchObject({billed:10000000,paid:10000000,outstanding:0,draft:0})
+ })
+ it('allocates fractional percentages and tax exactly and refuses invalid schedules',async()=>{
+  const customerId=await saveCustomer(actor,null,company('PT Milestone Rounding'))
+  const q=await createQuotation(actor,{customerId,leadId:null,issuedAt:'2026-10-05',validUntil:'2999-01-01',taxPercent:'11',paymentTerms:'3 installments',termsConditions:'',notes:'',rows:[{description:'Freight',quantity:'1',unit:'shipment',price:'10000003'}],picName:'Rina',picEmail:'rina@pt.example',picPhone:'',serviceMode:'Road',origin:'Jakarta',destination:'Surabaya',cargoInfo:''}); await validate(q)
+  const plan=JSON.stringify([3333,3333,3334].map((basis_points,i)=>({label:`Stage ${i+1}`,trigger_kind:'manual',basis_points})))
+  await sql`select billing_plan_save(${actor},${q},${plan}::jsonb,true)`
+  const [m]=await sql`select sum(subtotal_minor) as subtotal,sum(tax_minor) as tax,sum(total_minor) as total from billing_milestones where quotation_id=${q}`
+  const [quote]=await sql`select subtotal_minor,tax_minor,total_minor from quotations where id=${q}`
+  expect([Number(m.subtotal),Number(m.tax),Number(m.total)]).toEqual([Number(quote.subtotalMinor),Number(quote.taxMinor),Number(quote.totalMinor)])
+  await expect(sql`select billing_plan_save(${actor},${q},${JSON.stringify([{label:'Wrong',trigger_kind:'manual',basis_points:5000}])}::jsonb,true)`).rejects.toThrow()
+  expect(await sql`select id from billing_milestones where quotation_id=${q}`).toHaveLength(3)
+ })
+})
