@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache'
 import { adminRun } from '@/server/action'
 import { ActionError, isUnique } from '@/server/errors'
-import { one, insert, update, rpc } from '@/server/data'
+import { one, insert, update, rpc, many } from '@/server/data'
 import { emailAddress } from '@/server/mail/address'
 import { cleanEmailHtml } from '@/server/mail/sanitize-email'
 import { getMailConfig } from '@/server/mail/config'
@@ -10,6 +10,8 @@ import { send } from '@/server/mail/transport'
 import { publicBaseUrl } from '@/server/env'
 import { dispatchBroadcast } from '@/server/broadcast/dispatch'
 import { CSV_FIELDS, parseCsv, renderBroadcast, emailSubject, BROADCAST_SAMPLE } from '@/server/broadcast/content'
+
+import { contactFilters, contactBuild, listBroadcastGroups } from '@/server/broadcast/groups'
 
 const val = (f: FormData, key: string, max = 250) => String(f.get(key) ?? '').trim().slice(0, max)
 const numId = (v: FormDataEntryValue | null) => {
@@ -31,7 +33,7 @@ export async function saveBroadcastContactAction(form: FormData) {
         ...(id ? { id: numId(id) } : {}), email,
         company_name: val(form,'company_name',240),pic_name:val(form,'pic_name',160),position:val(form,'position',160),
         phone:val(form,'phone',100),country:val(form,'country',100),business_category:val(form,'business_category',160),
-        tags:tagList(val(form,'tags',600)),source:val(form,'source',240),consent_status:val(form,'consent_status',20),
+        tags:tagList(val(form,'tags',3200)),source:val(form,'source',240),consent_status:val(form,'consent_status',20),
         consent_evidence:val(form,'consent_evidence',2000),
       } })
     } catch(e) { if (isUnique(e)) throw new ActionError('This email already exists in Contacts'); throw e }
@@ -87,6 +89,7 @@ export async function saveBroadcastCampaignAction(form: FormData) {
     const subject = emailSubject(val(form,'subject',250))
     const html = cleanEmailHtml(String(form.get('html')||'').slice(0,60000))
     const audienceTag = val(form,'audience_tag',100).toLowerCase()
+    if (audienceTag && !(await listBroadcastGroups()).some(g=>g.tag===audienceTag)) throw new ActionError('Choose an existing contact group')
     if (!name || !subject || !html.trim()) throw new ActionError('Campaign name, subject and email HTML are required')
     if (!/<(?:p|div|table|h[1-4]|br|ul|ol|img|a|strong|b|span)\b/i.test(html)) throw new ActionError('Provide formatted HTML content')
     const when = val(form,'scheduled_at',40)
@@ -150,5 +153,41 @@ export async function dispatchBroadcastAction(form: FormData) {
     const result=await dispatchBroadcast(5)
     revalidatePath(broadcastHome)
     return {to:broadcastHome,notice:`Dispatcher: ${result.sent} sent, ${result.failed} failed${result.reason?' ('+result.reason+')':''}`}
+  })
+}
+
+export async function createBroadcastGroupAction(form: FormData) {
+  return adminRun(form, async ({form})=>{
+    const name=val(form,'group_name',100)
+    if(!name || !/^[\p{L}\p{N} _-]+$/u.test(name)) throw new ActionError('Use letters, numbers, spaces, hyphens or underscores for the group name')
+    const tag=name.toLowerCase()
+    try { await insert('broadcast_contact_groups',{tag,name}) }
+    catch(e) { if(isUnique(e)) throw new ActionError('A group with this name already exists'); throw e }
+    revalidatePath(broadcastHome)
+    return {to:broadcastHome,notice:`Group ${name} saved. Select contacts to add them.`}
+  })
+}
+
+export async function bulkBroadcastContactsAction(form: FormData) {
+  return adminRun(form, async ({form,user})=>{
+    const action=val(form,'bulk_action',20)
+    if(!['verify','add_group','remove_group'].includes(action)) throw new ActionError('Choose a bulk action')
+    const filters=contactFilters(val(form,'filter_q',100),val(form,'filter_consent',20),val(form,'filter_group',100))
+    const all=form.get('selection_scope')==='all'
+    const evidence=val(form,'consent_evidence',1900)
+    if(action==='verify' && (form.get('confirm_consent')!=='yes' || evidence.length<8)) throw new ActionError('Confirm and document opt-in for every selected unverified contact')
+    let ids:number[]
+    if(all){
+      const rows=await many('broadcast_contacts',await contactBuild(filters),'id')
+      ids=rows.map(r=>numId(String(r.id)))
+      if(ids.length!==Number(form.get('expected_count'))) throw new ActionError('Matching contact count changed. Reload and select again.')
+    } else { ids=[...new Set(form.getAll('contact_id').map(numId))] }
+    if(!ids.length || ids.length>10000) throw new ActionError('Select 1 to 10000 contacts')
+    const result=await rpc<{selected:number;changed:number;skipped:number}>('broadcast_bulk_contacts',{
+      p_ids:ids,p_action:action,p_tag:val(form,'target_group',100),p_evidence:evidence,p_actor:user.id,
+    })
+    revalidatePath(broadcastHome)
+    const query=new URLSearchParams({q:filters.q,consent:filters.consent,group:filters.group})
+    return {to:`${broadcastHome}?${query}`,notice:`${result.changed} contacts updated; ${result.skipped} skipped of ${result.selected} selected. No emails sent.`}
   })
 }

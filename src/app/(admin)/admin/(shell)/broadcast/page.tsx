@@ -1,23 +1,29 @@
 import { AdminPage, Back, type Notices, fmt } from '@/components/admin/AdminPage'
-import { count, many, slice, searchClause } from '@/server/data'
+import { count, many, slice } from '@/server/data'
 import { PendingForm } from '@/components/feedback/scope'
 import { AsyncButton } from '@/components/feedback/AsyncButton'
-import { saveBroadcastSettingsAction, importBroadcastCsvAction, dispatchBroadcastAction } from '@/actions/broadcast'
+import { saveBroadcastSettingsAction, importBroadcastCsvAction, dispatchBroadcastAction, createBroadcastGroupAction } from '@/actions/broadcast'
 
-export default async function BroadcastHome({ searchParams }: { searchParams: Promise<Notices & {q?:string;page?:string}> }) {
+import { contactFilters, contactBuild, listBroadcastGroups } from '@/server/broadcast/groups'
+import { BroadcastContactTable } from '@/components/admin/BroadcastContactTable'
+
+export default async function BroadcastHome({ searchParams }: { searchParams: Promise<Notices & {q?:string;page?:string;consent?:string;group?:string}> }) {
   const sp=await searchParams
   const q=String(sp.q||'').trim().slice(0,100)
   const page=Math.min(9999,Math.max(1,Number.parseInt(sp.page||'1',10)||1))
-  const clause=await searchClause(q,['company_name','pic_name','email','country','business_category'])
-  const [setting,contactsTotal,eligible,totalCampaigns,campaigns,contacts]=await Promise.all([
+  const filters=contactFilters(q,String(sp.consent||'all'),String(sp.group||''))
+  const build=await contactBuild(filters)
+  const [setting,contactsTotal,eligible,totalCampaigns,campaigns,contacts,groups,matched]=await Promise.all([
     many('broadcast_settings',f=>f.eq('id',1),'enabled,max_per_hour',1),
     count('broadcast_contacts'),count('broadcast_contacts',f=>f.eq('consent_status','subscribed')),
     count('broadcast_campaigns'),
     many('broadcast_campaigns',f=>f.order('id',{ascending:false}),'id,name,subject,status,scheduled_at,created_at',30),
-    slice('broadcast_contacts',f=>(clause?f.or(clause):f).order('id',{ascending:false}),'id,company_name,pic_name,email,business_category,tags,consent_status',((page-1)*75),75),
+    slice('broadcast_contacts',build,'id,company_name,pic_name,email,business_category,tags,consent_status',((page-1)*75),75),
+    listBroadcastGroups(),count('broadcast_contacts',build),
   ])
   const settings=setting[0]
-  const qs=encodeURIComponent(q)
+  const qs=new URLSearchParams({q:filters.q,consent:filters.consent,group:filters.group}).toString()
+  const back=`/admin/broadcast?${qs}&page=${page}`
   return <AdminPage heading="Email Marketing & Broadcast" sp={sp} newHref="/admin/broadcast/new" newLabel="New campaign">
     <div className="broadcast-summary">
       <div className="admin-panel"><strong>{contactsTotal}</strong><span>Contacts</span></div>
@@ -33,14 +39,14 @@ export default async function BroadcastHome({ searchParams }: { searchParams: Pr
     </div>
     <div className="admin-panel"><div className="inline-actions"><h3>Contacts</h3><a className="button-outline" href="/admin/broadcast/contacts/new">+ Add contact</a></div>
       <p className="mini muted">Contacts are separate from customer/lead records. A contact needs documented opt-in evidence before it can receive promotional mail. Unverified contacts never enter the queue.</p>
-      <form method="get" className="inline-actions"><input name="q" defaultValue={q} placeholder="Search company, PIC or email" aria-label="Search broadcast contacts"/><AsyncButton className="button-outline">Search</AsyncButton></form>
-      <div className="broadcast-scroll"><table><thead><tr><th>Company</th><th>PIC</th><th>Email</th><th>Tags</th><th>Consent</th><th></th></tr></thead><tbody>
-        {contacts.length?contacts.map(c=><tr key={c.id as number}><td>{c.companyName as string || '-'}</td><td>{c.picName as string || '-'}</td><td>{c.email as string}</td><td>{(c.tags as string[]).join(', ')}</td><td>{c.consentStatus as string}</td><td><a href={`/admin/broadcast/contacts/${c.id}`}>Edit</a></td></tr>):<tr><td colSpan={6}>No matching contacts.</td></tr>}
-      </tbody></table></div>
+      <details className="broadcast-groups"><summary><strong>Contact groups ({groups.length})</strong></summary><PendingForm action={createBroadcastGroupAction}><Back to={back}/><div className="inline-actions"><input name="group_name" maxLength={100} required placeholder="New group name" aria-label="New group name"/><AsyncButton className="button-outline">Create group</AsyncButton></div></PendingForm><div className="broadcast-tags">{groups.map(g=><a className="button-outline" key={g.tag} href={`?group=${encodeURIComponent(g.tag)}`}>{g.name} · {g.eligible}/{g.total}</a>)}</div></details>
+      <form method="get" className="broadcast-filters"><div className="field"><label htmlFor="contact-q">Search contacts</label><input id="contact-q" name="q" defaultValue={q} placeholder="Company, PIC or email"/></div><div className="field"><label htmlFor="contact-status">Consent status</label><select id="contact-status" name="consent" defaultValue={filters.consent}><option value="all">All statuses</option><option value="subscribed">Verified / subscribed</option><option value="unverified">Unverified</option><option value="unsubscribed">Unsubscribed</option></select></div><div className="field"><label htmlFor="contact-group">Group</label><select id="contact-group" name="group" defaultValue={filters.group}><option value="">All groups</option>{groups.map(g=><option key={g.tag} value={g.tag}>{g.name}</option>)}{filters.group&&!groups.some(g=>g.tag===filters.group)?<option value={filters.group}>{filters.group}</option>:null}</select></div><AsyncButton className="button-outline">Filter</AsyncButton><a href="/admin/broadcast" className="button-outline">Reset</a></form>
+      <p className="mini muted">{matched} matching contacts. Select a page or all matching contacts across pages.</p>
+      <BroadcastContactTable key={`${back}|${matched}|${sp.notice||''}|${sp.error||''}`} rows={contacts.map(c=>({id:Number(c.id),company:String(c.companyName||''),pic:String(c.picName||''),email:String(c.email||''),tags:c.tags as string[],consent:String(c.consentStatus)}))} groups={groups} filters={filters} total={matched} back={back}/>
       <div className="inline-actions" style={{marginTop:12}}>
-        {page>1?<a className="button-outline" href={`?q=${qs}&page=${page-1}`}>Previous</a>:null}
-        <span className="mini muted">Page {page}, up to 75 contacts per page</span>
-        {contacts.length===75?<a className="button-outline" href={`?q=${qs}&page=${page+1}`}>Next</a>:null}
+        {page>1?<a className="button-outline" href={`?${qs}&page=${page-1}`}>Previous</a>:null}
+        <span className="mini muted">Page {page} of {Math.max(1,Math.ceil(matched/75))}</span>
+        {page*75<matched?<a className="button-outline" href={`?${qs}&page=${page+1}`}>Next</a>:null}
       </div>
       <details style={{marginTop:24}}><summary><strong>Import contacts (CSV)</strong></summary>
         <p className="mini muted">Excel can export CSV UTF-8. Required header: email. Optional headers: company_name, pic_name, position, phone, country, business_category, tags, source, consent_status, consent_evidence. Use comma-separated tags. Existing emails are skipped; no status is overwritten. Default consent status: unverified. Maximum 5,000 rows per file.</p>
