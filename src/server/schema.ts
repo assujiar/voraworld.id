@@ -264,6 +264,7 @@ export interface CustomersRow {
 }
 
 export interface DeliveriesRow {
+  referenceAccessCode: string
   id: number
   number: string
   status: string
@@ -530,6 +531,7 @@ export interface InvoiceItemsRow {
 }
 
 export interface InvoicesRow {
+  recreatedFromId: number | null
   id: number
   number: string
   customerId: number
@@ -707,6 +709,7 @@ export interface QuotationItemsRow {
 }
 
 export interface QuotationsRow {
+  recreatedFromId: number | null
   id: number
   number: string
   customerId: number | null

@@ -33,7 +33,7 @@ export function Footer({ locale, settings }: { locale: Locale; settings: Record<
           <div>
             <h4>{t('Contact', 'Kontak')}</h4>
             <a href={`/${locale}/contact`}>{labels['/contact']}</a>
-            <a href={`/${locale}/request-quote`}>{text.rfq}</a>
+            <a href={`/${locale}/request-quote`}>{text.rfq}</a>{settings.shipment_tracking_enabled==='true'&&<a href={`/${locale}/track`}>{t('Track & Trace','Lacak pengiriman')}</a>}
             {settings.email ? <a href={`mailto:${settings.email}`}>{settings.email}</a> : null}
             {settings.address ? <p style={{ marginTop: 12 }}>{settings.address}</p> : null}
           </div>

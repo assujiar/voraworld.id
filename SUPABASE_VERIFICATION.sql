@@ -53,8 +53,11 @@ BEGIN
     RETURN QUERY SELECT 'migration history', 'WARN', 'schema_migrations table absent (fine if you ran the SQL files by hand)';
   ELSE
     EXECUTE 'SELECT count(*), max(name) FROM schema_migrations' INTO n, v;
-    RETURN QUERY SELECT 'migration history', CASE WHEN n >= 45 THEN 'PASS' ELSE 'FAIL' END, n || ' migrations recorded (45 expected), latest ' || COALESCE(v, 'none');
+    RETURN QUERY SELECT 'migration history', CASE WHEN n >= 46 THEN 'PASS' ELSE 'FAIL' END, n || ' migrations recorded (46 expected), latest ' || COALESCE(v, 'none');
   END IF;
+
+  SELECT count(*) INTO n FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace WHERE ns.nspname='public' AND p.proname IN ('quotation_save_draft','invoice_save_draft','shipment_public_lookup_v2','shipment_filter_options');
+  RETURN QUERY SELECT 'commercial revision and tracking reference functions', CASE WHEN n=4 THEN 'PASS' ELSE 'FAIL' END, n || ' of 4 functions';
 
   -- 4. Seed data the application depends on ------------------------------------
   RETURN QUERY SELECT 'approved public email', CASE WHEN EXISTS (SELECT 1 FROM settings WHERE key = 'email' AND btrim(value) <> '') THEN 'PASS' ELSE 'FAIL' END,

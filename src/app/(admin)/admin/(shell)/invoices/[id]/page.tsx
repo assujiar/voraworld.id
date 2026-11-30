@@ -1,3 +1,4 @@
+import { canReviseInvoice } from '@/lib/commercial-revision'
 import { notFound } from 'next/navigation'
 import { cancelPaymentAction, confirmPaymentAction, ensurePrepaymentAction, invoiceStatusAction, sendInvoiceAction } from '@/actions/finance'
 import { VerificationPanel } from '@/components/admin/VerificationPanel'
@@ -74,7 +75,10 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
             </>
           )}
         </div>
+        {inv.recreatedFromId? <p className="mini muted">Recreated from <a href={`/admin/invoices/${inv.recreatedFromId}`}>original invoice</a>.</p>:null}
         <div className="inline-actions">
+          {canReviseInvoice(inv.status, 'edit') && <a className="button-outline" href={`${here}/edit`}>Edit draft</a>}
+          {canReviseInvoice(inv.status, 'recreate') && <a className="button-outline" href={`${here}/recreate`}>Recreate invoice</a>}
           {status === 'draft' ? <PendingForm action={invoiceStatusAction}><input type="hidden" name="record" value={id} /><Back to={here} /><AsyncButton className="button" name="action" value="issue">Issue invoice</AsyncButton></PendingForm> : null}
           {['draft', 'issued'].includes(status) ? <PendingForm action={invoiceStatusAction}><input type="hidden" name="record" value={id} /><Back to={here} /><AsyncButton className="button-outline" name="action" value="void">Void</AsyncButton></PendingForm> : null}
           <a className="button-outline" href={fileHref(`/admin/invoices/${id}/pdf`, inv.number as string)} target="_blank" rel="noopener">Download PDF ↗</a>

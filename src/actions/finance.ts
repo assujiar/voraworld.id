@@ -65,8 +65,8 @@ export async function createQuotationAction(_prev: FormState, form: FormData): P
       rows: rowsFromForm(form, 'item', { description: 500, quantity: 30, unit: 30, price: 40 }),
       picName: rawStr(form, 'pic_name', 161), picEmail: rawStr(form, 'pic_email', 201), picPhone: rawStr(form, 'pic_phone', 61),
       serviceMode: rawStr(form, 'service_mode', 121), origin: rawStr(form, 'origin', 241), destination: rawStr(form, 'destination', 241), cargoInfo: rawStr(form, 'cargo_info', 3001),
-    })
-    return { to: `/admin/quotations/${id}`, notice: 'Quotation draft created' }
+    }, int(form, 'edit_id') || int(form, 'source_id') ? {edit:int(form,'edit_id')||null,source:int(form,'source_id')||null} : undefined)
+    return { to: `/admin/quotations/${id}`, notice: int(form,'edit_id') ? 'Quotation draft saved' : 'Quotation draft created' }
   })
 }
 
@@ -106,8 +106,8 @@ export async function createInvoiceAction(_prev: FormState, form: FormData): Pro
       destination: str(form, 'destination', 180), transportDocumentRef: str(form, 'transport_document_ref', 150), notes: rawStr(form, 'notes', 2500),
       rows: rowsFromForm(form, 'item', { description: 500, quantity: 30, unit: 30, price: 40 }), bankAccountIds: ids(form, 'bank_account_ids', 'Invalid selected bank account'),
       overQuotationAck: form.get('over_quotation_ack') === 'yes',
-    })
-    return { to: `/admin/invoices/${id}`, notice: 'Invoice draft created, with its pre-payment receipt' }
+    }, int(form, 'edit_id') || int(form, 'source_id') ? {edit:int(form,'edit_id')||null,source:int(form,'source_id')||null} : undefined)
+    return { to: `/admin/invoices/${id}`, notice: int(form,'edit_id') ? 'Invoice draft and pre-payment receipt saved' : 'Invoice draft created, with its pre-payment receipt' }
   })
 }
 

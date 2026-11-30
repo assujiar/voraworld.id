@@ -374,3 +374,44 @@ describe('shipment tracking integration',()=>{
     expect((await deliveryBy('id',d.id))?.captureToken).toBe(d.captureToken);expect((await deliveryBy('id',d.id))?.viewToken).toBe(d.viewToken)
   })
 })
+
+
+describe('commercial revision and secure reference integration (0046)',()=>{
+ it('keeps draft quotation identity, recreates rejected or void documents with new identity and retains lineage',async()=>{
+  const {createQuotation,setQuotationStatus}=await import('@/server/finance/quotations')
+  const input={customerId:customer,issuedAt:'2026-11-30',validUntil:'2027-12-31',taxPercent:'11',paymentTerms:'Within 14 days',termsConditions:'Standard freight terms',notes:'First draft',rows:[{description:'Freight',quantity:'1',unit:'job',price:'200000'}],origin:'Jakarta',destination:'Bekasi',serviceMode:'Road freight'}
+  const id=await createQuotation(actor,input),[before]=await sql`select number from quotations where id=${id}`
+  const [token]=await sql`select token from document_verification_tokens where kind='quotation' and document_id=${id}`
+  expect(await createQuotation(actor,{...input,notes:'Changed',rows:[{description:'Freight',quantity:'2',unit:'job',price:'200000'}]},{edit:id,source:null})).toBe(id)
+  const [edited]=await sql`select number,notes,subtotal_minor from quotations where id=${id}`;expect(edited).toMatchObject({number:before.number,notes:'Changed',subtotalMinor:400000})
+  expect((await sql`select token from document_verification_tokens where kind='quotation' and document_id=${id}`)[0].token).toBe(token.token)
+  await setQuotationStatus(actor,id,'issue');await expect(createQuotation(actor,input,{edit:id,source:null})).rejects.toThrow(/draft/)
+  await setQuotationStatus(actor,id,'void');const replacement=await createQuotation(actor,input,{edit:null,source:id});const [newRow]=await sql`select number,status,recreated_from_id from quotations where id=${replacement}`
+  expect(newRow).toMatchObject({status:'draft',recreatedFromId:id});expect(newRow.number).not.toBe(before.number)
+  await expect(createQuotation(actor,input,{edit:null,source:id})).rejects.toThrow(/replacement/)
+ })
+ it('updates invoice and its prepayment atomically, preserves delivery links and rejects active duplicate billing',async()=>{
+  const {createInvoice,setInvoiceStatus}=await import('@/server/finance/invoices')
+  const d=await issued();await submitProof(proof(d.captureToken),BASE)
+  const input={customerId:customer,quotationId:quotation,deliveryIds:[d.id],issuedAt:'2026-11-30',dueAt:'2026-12-14',taxPercent:'0',withholdingPercent:'0',discount:'0',poNumber:'PO-TEST',shipmentReference:'JOB-1',serviceMode:'Road freight',origin:'Jakarta',destination:'Bekasi',transportDocumentRef:'',notes:'First draft',rows:[{description:'Actual freight',quantity:'1',unit:'job',price:'250000'}],bankAccountIds:[],overQuotationAck:true}
+  const id=await createInvoice(actor,input),[original]=await sql`select number from invoices where id=${id}`
+  const [pre]=await sql`select id,number from prepayment_receipts where invoice_id=${id} and status='draft'`
+  expect(await createInvoice(actor,{...input,rows:[{description:'Actual freight',quantity:'1',unit:'job',price:'6000000'}]},{edit:id,source:null})).toBe(id)
+  expect((await sql`select number,total_minor,outstanding_minor from invoices where id=${id}`)[0]).toMatchObject({number:original.number,totalMinor:6000000,outstandingMinor:6000000})
+  expect((await sql`select id,number,amount_minor,stamp_required from prepayment_receipts where invoice_id=${id} and status='draft'`)[0]).toMatchObject({id:pre.id,number:pre.number,amountMinor:6000000,stampRequired:true})
+  expect((await sql`select count(*)::int n from invoice_delivery_notes where invoice_id=${id} and released_at is null`)[0].n).toBe(1)
+  await expect(createInvoice(actor,input)).rejects.toThrow(/already billed/)
+  await setInvoiceStatus(actor,id,'issue');await expect(createInvoice(actor,input,{edit:id,source:null})).rejects.toThrow(/draft/)
+  await setInvoiceStatus(actor,id,'void');const replacement=await createInvoice(actor,input,{edit:null,source:id});expect((await sql`select status,recreated_from_id,number from invoices where id=${replacement}`)[0]).toMatchObject({status:'draft',recreatedFromId:id});expect(replacement).not.toBe(id)
+  await expect(createInvoice(actor,input,{edit:null,source:id})).rejects.toThrow(/replacement/)
+ })
+ it('resolves duplicate references only with the exact authorized code, does not expose code or POD token, and preserves canonical lookup',async()=>{
+  const a=await issued({shipmentReference:'SAME-REF'}),b=await issued({shipmentReference:'SAME-REF'})
+  const [row]=await sql`select reference_access_code from deliveries where id=${a.id}`;const code=String(row.referenceAccessCode);expect(code).toMatch(/^[a-f0-9]{32}$/)
+  const lookup=async(number:string,access:string)=>{const [r]=await sql`select shipment_public_lookup_v2(${randomBytes(32).toString('hex')},${number},${access}) as result`;return r.result as {shipment:{number:string}|null}}
+  expect((await lookup('SAME-REF','')).shipment).toBeNull();expect((await lookup('SAME-REF','0'.repeat(32))).shipment).toBeNull()
+  const result=await lookup('SAME-REF',code);expect(result.shipment?.number).toBe(a.number);expect(result.shipment?.number).not.toBe(b.number);expect(JSON.stringify(result)).not.toContain(code);expect(JSON.stringify(result)).not.toContain(a.captureToken);expect(JSON.stringify(result)).not.toContain(a.viewToken)
+  expect((await lookup(a.number,'')).shipment?.number).toBe(a.number)
+  await sql`select shipment_metadata(${actor},${a.id},${sql.json({tracking_visible:false})})`;expect((await lookup('SAME-REF',code)).shipment).toBeNull()
+ })
+})

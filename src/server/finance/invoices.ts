@@ -31,7 +31,7 @@ const MAX_DELIVERIES = 60
  * is not billed elsewhere), allocates the number, stores the invoice with its bank snapshots, items, QR link and pre-payment receipt, and writes
  * the audit row. The quotation's total is never multiplied by the number of delivery notes: the amounts are the ones on the charge table.
  */
-export async function createInvoice(actorId: number, input: InvoiceInput): Promise<number> {
+export async function createInvoice(actorId: number, input: InvoiceInput, revision?: { edit: number|null; source: number|null }): Promise<number> {
   const lines = chargeLines(input.rows)
   const ids = input.bankAccountIds
   if (new Set(ids).size !== ids.length || ids.length > MAX_BANKS) throw new ActionError(`Select at most ${MAX_BANKS} distinct bank accounts`)
@@ -52,7 +52,8 @@ export async function createInvoice(actorId: number, input: InvoiceInput): Promi
   const withholdingPercent = input.withholdingPercent.trim().slice(0, 20) || '0'
   const calc = moneyErrors(() => calcLines(lines, currency, taxPercent, withholdingPercent, discountMinor))
   try {
-    return await rpc<number>('invoice_create', {
+    return await rpc<number>(revision ? 'invoice_save_draft' : 'invoice_create', {
+      ...(revision ? { p_edit: revision.edit, p_source: revision.source } : {}),
       p_actor: actorId,
       p: {
         customer_id: c.id, quotation_id: input.quotationId, delivery_ids: input.deliveryIds, over_quotation_ack: Boolean(input.overQuotationAck),

@@ -11,14 +11,14 @@ import { makeT, seoDescription, seoTitles, siteText } from '@/content'
 import { localeOf, type LocaleParams } from '@/lib/page'
 import { pageMetadata } from '@/lib/metadata'
 import { latestArticles } from '@/server/articles'
-import { getPublishedPage } from '@/server/site'
+import { getPublishedPage,getSettings } from '@/server/site'
 export async function generateMetadata({ params }: LocaleParams) {
   const locale = await localeOf(params)
   return pageMetadata({ locale, path: '/', title: seoTitles[locale].home, description: seoDescription[locale] })
 }
 export default async function Home({ params }: LocaleParams) {
   const locale = await localeOf(params), t = makeT(locale)
-  const [articles, custom] = await Promise.all([latestArticles(locale, 3), getPublishedPage('home', locale)])
+  const [articles, custom, settings] = await Promise.all([latestArticles(locale, 3), getPublishedPage('home', locale),getSettings()])
   const phases: Array<[string, string]> = locale === 'en' ? [
     ['Understand the cargo', 'Commodity, dimensions, handling and delivery requirements set the brief.'],
     ['Define the movement', 'Match routing and capacity to the cargo. Put the responsibilities and cost basis in writing.'],
@@ -49,6 +49,7 @@ export default async function Home({ params }: LocaleParams) {
         <div className="a-home__foot"><span>{t('International perspective. Practical execution.', 'Perspektif internasional. Eksekusi yang terencana.')}</span><a href="#services">{t('Find the right service', 'Pilih layanan yang sesuai')} <span aria-hidden="true">↓</span></a></div>
       </div>
     </section>
+    {settings.shipment_tracking_enabled==='true'&&<section className="v-section v-track-shortcut"><div className="v-wrap"><div className="v-track-shortcut__inner"><div><p className="a-label">{t('Shipment tracking','Pelacakan pengiriman')}</p><h2>{t('Already shipping with VORA?','Sudah mengirim dengan VORA?')}</h2><p>{t('Check your shipment status using your tracking number or shipment reference.','Periksa status pengiriman dengan nomor tracking atau referensi pengiriman.')}</p></div><a className="v-btn v-btn--red" href={`/${locale}/track`}>{t('Track shipment','Lacak pengiriman')} <span aria-hidden="true">↗</span></a></div></div></section>}
     <section className="a-portfolio" id="services"><div className="v-wrap">
       <div className="a-section-head"><div><p className="a-label">01 / {t('Our capabilities', 'Layanan kami')}</p><h2>{t('Different cargo. A considered approach.', 'Beda muatan, beda cara menanganinya.')}</h2></div><p>{t('Start with one service or combine the stages your shipment needs. The scope stays explicit.', 'Pilih satu layanan atau gabungkan tahapan yang dibutuhkan shipment Anda. Cakupannya dibuat jelas sejak awal.')}</p></div>
       <ServiceCards locale={locale} variant="tiles" />

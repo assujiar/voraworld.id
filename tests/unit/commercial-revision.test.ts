@@ -1,0 +1,7 @@
+import {describe,it,expect} from 'vitest'
+import {canReviseQuotation,canReviseInvoice,renewedDate} from '@/lib/commercial-revision'
+describe('commercial document revisions',()=>{
+ it('only edits drafts and recreates rejected, void and expired unapproved quotations',()=>{for(const status of ['issued','awaiting_approval','customer_approved','validated','void','rejected'])expect(canReviseQuotation(status,'2026-11-01','2026-11-30','edit')).toBe(false);expect(canReviseQuotation('draft','2026-12-01','2026-11-30','edit')).toBe(true);for(const status of ['issued','awaiting_approval','void','rejected'])expect(canReviseQuotation(status,'2026-11-01','2026-11-30','recreate')).toBe(true);for(const status of ['draft','validated','customer_approved','approved'])expect(canReviseQuotation(status,'2026-11-01','2026-11-30','recreate')).toBe(false);expect(canReviseQuotation('issued','2026-12-01','2026-11-30','recreate')).toBe(false)})
+ it('prevents recreation of live and paid invoices',()=>{expect(canReviseInvoice('draft','edit')).toBe(true);expect(canReviseInvoice('void','recreate')).toBe(true);for(const status of ['issued','paid','partially_paid','draft'])expect(canReviseInvoice(status,'recreate')).toBe(false)})
+ it('renews original validity duration without negative dates',()=>{expect(renewedDate('2026-11-01','2026-11-08','2026-11-30')).toBe('2026-12-07');expect(renewedDate('2026-11-08','2026-11-01','2026-11-30')).toBe('2026-11-30')})
+})

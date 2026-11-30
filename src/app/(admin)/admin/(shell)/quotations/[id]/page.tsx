@@ -1,3 +1,5 @@
+import { today } from '@/server/dates'
+import { canReviseQuotation } from '@/lib/commercial-revision'
 import { notFound } from 'next/navigation'
 import { quotationStatusAction, requestApprovalAction, reviewApprovalAction } from '@/actions/finance'
 import { VerificationPanel } from '@/components/admin/VerificationPanel'
@@ -46,7 +48,10 @@ export default async function QuotationDetail({ params, searchParams }: { params
         {q.paymentTerms ? <><h4>Terms of payment</h4><p style={{ whiteSpace: 'pre-wrap' }}>{q.paymentTerms as string}</p></> : null}
         {q.termsConditions ? <><h4>Terms and conditions</h4><p style={{ whiteSpace: 'pre-wrap' }}>{q.termsConditions as string}</p></> : null}
         {q.notes ? <><h4>Notes</h4><p style={{ whiteSpace: 'pre-wrap' }}>{q.notes as string}</p></> : null}
+        {q.recreatedFromId? <p className="mini muted">Recreated from <a href={`/admin/quotations/${q.recreatedFromId}`}>original quotation</a>.</p>:null}
         <div className="inline-actions">
+          {canReviseQuotation(q.status, q.validUntil,today(),'edit') && <a className="button-outline" href={`${here}/edit`}>Edit draft</a>}
+          {canReviseQuotation(q.status, q.validUntil,today(),'recreate') && <a className="button-outline" href={`${here}/recreate`}>Recreate quotation</a>}
           {q.status === 'draft' ? <PendingForm action={quotationStatusAction}><input type="hidden" name="record" value={id} /><Back to={here} /><AsyncButton className="button" name="action" value="issue">Issue quotation</AsyncButton></PendingForm> : null}
           {q.status !== 'void' && (q.customerId || !['validated'].includes(q.status as string)) ? <PendingForm action={quotationStatusAction}><input type="hidden" name="record" value={id} /><Back to={here} /><AsyncButton className="button-outline" name="action" value="void">Void</AsyncButton></PendingForm> : null}
           <a className="button-outline" href={fileHref(`/admin/quotations/${id}/pdf`, q.number as string)} target="_blank" rel="noopener">View PDF ↗</a>

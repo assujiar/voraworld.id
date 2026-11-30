@@ -46,7 +46,7 @@ function requiredText(value: string, label: string, max: number): string {
   return text
 }
 
-export async function createQuotation(actorId: number, input: QuotationInput): Promise<number> {
+export async function createQuotation(actorId: number, input: QuotationInput, revision?: { edit: number|null; source: number|null }): Promise<number> {
   if (!input.customerId) throw new ActionError('Select the customer this quotation is for')
   const customer = await one('customers', (q) => q.eq('id', input.customerId), 'id,currency')
   if (!customer) throw new ActionError('Select an existing customer')
@@ -69,7 +69,8 @@ export async function createQuotation(actorId: number, input: QuotationInput): P
   let picEmail = text(input.picEmail, 200, 'The contact person\'s email')
   if (picEmail) { try { picEmail = emailAddress(picEmail) } catch { throw new ActionError('The contact person\'s email is not a valid address') } }
   try {
-    return await rpc<number>('quotation_create', {
+    return await rpc<number>(revision ? 'quotation_save_draft' : 'quotation_create', {
+      ...(revision ? { p_edit: revision.edit, p_source: revision.source } : {}),
       p_actor: actorId,
       p: {
         customer_id: customer.id, lead_id: leadId, currency, issued_at: issued, valid_until: expiry, payment_terms: paymentTerms, terms_conditions: termsConditions,

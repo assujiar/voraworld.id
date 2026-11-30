@@ -1,6 +1,7 @@
 import { insert, many, one, rpc, toRows, update, upsert } from '../data'
 import { emailAddress } from './address'
 import { getMailConfig } from './config'
+import { cleanEmailHtml } from './sanitize-email'
 import { renderTemplate } from './template'
 import { send, type Attachment } from './transport'
 import { publicBaseUrl,PRODUCTION_ORIGIN } from '../env'
@@ -38,6 +39,11 @@ export async function enqueue(event: string, recipient: string, context: Record<
     if ([new URL(publicBaseUrl()).origin, PRODUCTION_ORIGIN].includes(url.origin) && /^\/(en|id)\/track$/.test(url.pathname) && /^#number=DLV-VORA-[A-Z0-9-]+$/.test(url.hash)) {
       html += `<p>Tracking number: <strong>${url.hash.slice(8)}</strong><br><a href="${url.href}">Track &amp; Trace / Lacak pengiriman</a></p>`
     }
+  }
+  // Share the optional reference credential only with the authorized transactional shipment recipients.
+  if (['delivery_received_customer','shipment_milestone'].includes(event) && typeof context.shipment_reference==='string' && context.shipment_reference && typeof context.reference_access_code==='string' && /^[a-f0-9]{32}$/.test(context.reference_access_code) && !html.includes(context.reference_access_code) && (await one('settings',q=>q.eq('key','shipment_tracking_enabled'),'value'))?.value==='true') {
+    const ref=context.shipment_reference.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')
+    html+=cleanEmailHtml(`<p>Shipment reference / Referensi pengiriman: <strong>${ref}</strong><br>Reference access code / Kode akses: <strong>${context.reference_access_code}</strong></p>`)
   }
   if (opts.dedupeKey) {
     const prior = await one('email_jobs', (q) => q.eq('dedupe_key', opts.dedupeKey!), 'id,status')

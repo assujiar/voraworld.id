@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { deliveryReferenceContext,referenceContext } from '../tracking/reference'
 import { trackingLink } from '@/lib/tracking/format'
 import { PDFDocument } from 'pdf-lib'
 import { many, one, rpc } from '../data'
@@ -263,7 +264,7 @@ export async function submitProof(input: ProofInput, baseUrl: string): Promise<R
   const at = new Date(result.server_time)
   const context = { tracking_number: result.number, tracking_url: trackingLink(baseUrl, result.number), delivery_number: result.number, consignee_name: result.consignee_name, receiver_name: name, received_at: `${businessDateTime(at)} WIB` }
   if (result.consignee_email) {
-    await bestEffort('delivery_received_customer', () => enqueue('delivery_received_customer', result.consignee_email, { ...context, pod_url: `${baseUrl}/pod/view/${result.view_token}` }, { dedupeKey: `delivery-received-customer-${result.proof_id}`, verify: [{ kind: 'pod', id: result.proof_id }] }))
+    await bestEffort('delivery_received_customer', async () => enqueue('delivery_received_customer', result.consignee_email, { ...context,...await deliveryReferenceContext(result.delivery_id), pod_url: `${baseUrl}/pod/view/${result.view_token}` }, { dedupeKey: `delivery-received-customer-${result.proof_id}`, verify: [{ kind: 'pod', id: result.proof_id }] }))
   }
   await bestEffort('delivery_received_admin', async () => {
     const conf = await getMailConfig()
@@ -274,7 +275,7 @@ export async function submitProof(input: ProofInput, baseUrl: string): Promise<R
 
 /** Re-sends the "your goods were received" email to the consignee (for example after the email address was corrected). */
 export async function resendReceivedEmail(actorId: number, id: number, baseUrl: string): Promise<void> {
-  const d = await one('deliveries', (q) => q.eq('id', id), 'id,number,consignee_name,consignee_email,view_token')
+  const d = await one('deliveries', (q) => q.eq('id', id), 'id,number,consignee_name,consignee_email,view_token,shipment_reference,reference_access_code,tracking_visible')
   const proof = d ? await one('delivery_proofs', (q) => q.eq('delivery_id', id).eq('status', 'submitted'), 'id,receiver_name,server_time') : undefined
   if (!d || !proof) throw new ActionError('This delivery has no recorded proof of delivery', 409)
   if (!d.consigneeEmail) throw new ActionError('The delivery note has no consignee email')
@@ -282,7 +283,7 @@ export async function resendReceivedEmail(actorId: number, id: number, baseUrl: 
   const rule = await one('email_rules', (q) => q.eq('key', 'delivery_received_customer'), 'enabled')
   if (!conf?.enabled || !rule?.enabled) throw new ActionError('Enable SMTP and the delivery_received_customer email rule first', 409)
   const queued = await enqueue('delivery_received_customer', d.consigneeEmail as string, {
-    tracking_number: d.number, tracking_url: trackingLink(baseUrl, String(d.number)), delivery_number: d.number, consignee_name: d.consigneeName, receiver_name: proof.receiverName, received_at: `${businessDateTime(proof.serverTime as Date)} WIB`, pod_url: `${baseUrl}/pod/view/${d.viewToken}`,
+    ...referenceContext(d), tracking_number: d.number, tracking_url: trackingLink(baseUrl, String(d.number)), delivery_number: d.number, consignee_name: d.consigneeName, receiver_name: proof.receiverName, received_at: `${businessDateTime(proof.serverTime as Date)} WIB`, pod_url: `${baseUrl}/pod/view/${d.viewToken}`,
   }, { dedupeKey: `delivery-resend-${proof.id}-${Math.floor(Date.now() / 60_000)}`, verify: [{ kind: 'pod', id: proof.id as number }] })
   if (!queued) throw new ActionError('Email delivery is disabled', 409)
   await recordAudit(actorId, 'resend-received-email', 'delivery', id, d.number as string)
@@ -318,7 +319,9 @@ export async function deliveryBy(column: 'id' | 'capture_token' | 'view_token', 
   const d = await one('deliveries', (q) => q.eq(column, value))
   if (!d) return null
   const items = await many('delivery_items', (q) => q.eq('delivery_id', d.id as number).order('position').order('id'), 'description,quantity,unit,remarks')
-  const raw = d as unknown as Omit<DeliveryView, 'items'>
+  // The reference credential belongs to the authorized admin and notification flows only.
+  const { referenceAccessCode: _referenceAccessCode, ...safeDelivery } = d
+  const raw = safeDelivery as unknown as Omit<DeliveryView, 'items'>
   return { ...raw, shipperName: raw.shipperName ?? '', shipperAddress: raw.shipperAddress ?? '', shipperContact: raw.shipperContact ?? '', shipperPhone: raw.shipperPhone ?? '', shipperEmail: raw.shipperEmail ?? '', items: items.map((i) => ({ description: i.description as string, quantity: i.quantity as string, unit: i.unit as string, remarks: i.remarks as string })) }
 }
 
