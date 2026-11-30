@@ -16,12 +16,13 @@ export interface NavLink { label: string; href: string }
 export const getNav = cache(async (locale: Locale): Promise<NavLink[]> => {
   const labels = navLabels[locale]
   const rows = await many('navigation_items', (q) => q.eq('location', 'header').eq('visible', true).order('position').order('id'), 'label,href')
-  const links = rows.filter((r) => !isAdminNavigation(r.href as string)).map((r) => ({
+  const trackingEnabled = (await getSettings()).shipment_tracking_enabled === 'true'
+  const links = rows.filter((r) => !isAdminNavigation(r.href as string) && (r.href !== '/track' || trackingEnabled)).map((r) => ({
     // A core link keeps its localized default unless an administrator renamed it.
     label: r.label === navLabels.en[r.href as string] ? labels[r.href as string] ?? (r.label as string) : (r.label as string),
     href: r.href as string,
   }))
-  return links.length ? links : navDefaults.filter(([, href]) => !isAdminNavigation(href)).map(([, href]) => ({ label: labels[href], href }))
+  return links.length ? links : navDefaults.filter(([, href]) => !isAdminNavigation(href) && (href !== '/track' || trackingEnabled)).map(([, href]) => ({ label: labels[href], href }))
 })
 
 export const getSettings = cache(async () => settingMap())

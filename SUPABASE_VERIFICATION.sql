@@ -10,9 +10,9 @@ DECLARE
   expected_tables text[] := ARRAY['app_secrets','articles','audit_logs','bank_accounts','counters','coverage','customers','deliveries','delivery_items','delivery_proof_photos','delivery_proofs','document_seals',
     'document_verification_tokens','documents','email_job_attachments','email_jobs','email_rules','email_templates','faqs','invoice_bank_instructions','invoice_delivery_notes','invoice_items',
     'invoices','lead_activities','leads','login_attempts','mail_config','media','navigation_items','pages','payments','prepayment_receipts',
-    'quotation_approvals','quotation_items','quotations','receipts','revisions','sections','seo_redirects','settings','users','agent_sessions','agent_messages','agent_rate_counters','agent_housekeeping','agent_contacts','agent_identity_reviews','agent_knowledge','agent_knowledge_chunks','agent_knowledge_revisions','agent_ai_config','agent_ai_credentials'];
+    'quotation_approvals','quotation_items','quotations','receipts','revisions','sections','seo_redirects','settings','users','agent_sessions','agent_messages','agent_rate_counters','agent_housekeeping','agent_contacts','agent_identity_reviews','agent_knowledge','agent_knowledge_chunks','agent_knowledge_revisions','agent_ai_config','agent_ai_credentials','shipment_statuses','shipment_tracking_events','shipment_tracking_evidence','shipment_notification_intents','shipment_tracking_rate_limits','shipment_import_batches'];
   expected_events text[] := ARRAY['lead_admin','lead_customer','lead_reply','invoice_customer','receipt_customer',
-    'payment_confirmed','quotation_approval_request','quotation_approved_admin','quotation_customer_approved_admin','quotation_validated_customer','prepayment_receipt_customer','delivery_received_customer','delivery_received_admin'];
+    'payment_confirmed','quotation_approval_request','quotation_approved_admin','quotation_customer_approved_admin','quotation_validated_customer','prepayment_receipt_customer','delivery_received_customer','delivery_received_admin','shipment_milestone'];
   missing text; n bigint; v text;
 BEGIN
   -- 1. Schema ---------------------------------------------------------------
@@ -41,7 +41,7 @@ BEGIN
     COALESCE('not bigint (amounts above IDR 2.1 billion would fail): ' || missing, 'every *_minor column holds amounts above IDR 2.1 billion');
 
   -- 2. Integrity guards for document identifiers ------------------------------
-  FOREACH v IN ARRAY ARRAY['invoices.number','quotations.number','receipts.number','prepayment_receipts.number','documents.number','leads.reference','leads.public_code','customers.public_code'] LOOP
+  FOREACH v IN ARRAY ARRAY['invoices.number','quotations.number','receipts.number','prepayment_receipts.number','documents.number','leads.reference','leads.public_code','customers.public_code','deliveries.number'] LOOP
     SELECT count(*) INTO n FROM pg_index i JOIN pg_class t ON t.oid = i.indrelid
       JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ANY (i.indkey)
       WHERE i.indisunique AND i.indnatts = 1 AND t.relname = split_part(v, '.', 1) AND a.attname = split_part(v, '.', 2);
@@ -53,7 +53,7 @@ BEGIN
     RETURN QUERY SELECT 'migration history', 'WARN', 'schema_migrations table absent (fine if you ran the SQL files by hand)';
   ELSE
     EXECUTE 'SELECT count(*), max(name) FROM schema_migrations' INTO n, v;
-    RETURN QUERY SELECT 'migration history', CASE WHEN n >= 35 THEN 'PASS' ELSE 'FAIL' END, n || ' migrations recorded (35 expected), latest ' || COALESCE(v, 'none');
+    RETURN QUERY SELECT 'migration history', CASE WHEN n >= 45 THEN 'PASS' ELSE 'FAIL' END, n || ' migrations recorded (45 expected), latest ' || COALESCE(v, 'none');
   END IF;
 
   -- 4. Seed data the application depends on ------------------------------------
@@ -65,9 +65,9 @@ BEGIN
     'public contact is email + address only';
 
   SELECT string_agg(e, ', ') INTO missing FROM unnest(expected_events) e WHERE NOT EXISTS (SELECT 1 FROM email_templates WHERE key = e);
-  RETURN QUERY SELECT 'email templates seeded', CASE WHEN missing IS NULL THEN 'PASS' ELSE 'FAIL' END, COALESCE('missing: ' || missing, '13 of 13 events');
+  RETURN QUERY SELECT 'email templates seeded', CASE WHEN missing IS NULL THEN 'PASS' ELSE 'FAIL' END, COALESCE('missing: ' || missing, '14 of 14 events');
   SELECT string_agg(e, ', ') INTO missing FROM unnest(expected_events) e WHERE NOT EXISTS (SELECT 1 FROM email_rules WHERE key = e);
-  RETURN QUERY SELECT 'email rules seeded', CASE WHEN missing IS NULL THEN 'PASS' ELSE 'FAIL' END, COALESCE('missing: ' || missing, '13 of 13 events (all start disabled until enabled in /admin/mail)');
+  RETURN QUERY SELECT 'email rules seeded', CASE WHEN missing IS NULL THEN 'PASS' ELSE 'FAIL' END, COALESCE('missing: ' || missing, '14 of 14 events (all start disabled until enabled in /admin/mail)');
 
   -- 5. Storage ---------------------------------------------------------------------
   IF to_regclass('storage.buckets') IS NULL THEN
@@ -87,12 +87,12 @@ BEGIN
     WHERE ns.nspname = 'public' AND p.proname IN ('invoice_create', 'payment_confirm', 'receipt_void', 'quotation_create', 'document_create', 'lead_create', 'article_save', 'page_save', 'vr_next_number', 'mail_claim', 'delivery_submit_proof', 'lead_convert', 'mail_enqueue');
   RETURN QUERY SELECT 'database functions installed', CASE WHEN n = 13 THEN 'PASS' ELSE 'FAIL' END, n || ' of 13 key functions found (apply migrations 0024, 0025 and 0026)';
   SELECT count(*) INTO n FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace
-    WHERE ns.nspname = 'public' AND (p.proname LIKE 'vr\_%' OR p.proname ~ '^(customer|bank|invoice|prepayment|payment|receipt|quotation|approval|mail|lead|article|page|section|document|delivery)_')
+    WHERE ns.nspname = 'public' AND (p.proname LIKE 'vr\_%' OR p.proname ~ '^(customer|bank|invoice|prepayment|payment|receipt|quotation|approval|mail|lead|article|page|section|document|delivery|shipment)_')
       AND (has_function_privilege('public', p.oid, 'execute') OR has_function_privilege('anon', p.oid, 'execute') OR has_function_privilege('authenticated', p.oid, 'execute'));
   RETURN QUERY SELECT 'functions closed to public, anon and signed-in users', CASE WHEN n = 0 THEN 'PASS' ELSE 'FAIL' END, n || ' function(s) executable by a public role';
   SELECT count(*) INTO n FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace
     WHERE ns.nspname = 'public' AND (p.prosecdef OR NOT EXISTS (SELECT 1 FROM unnest(coalesce(p.proconfig, '{}')) c WHERE c LIKE 'search_path=%'))
-      AND (p.proname LIKE 'vr\_%' OR p.proname ~ '^(customer|bank|invoice|prepayment|payment|receipt|quotation|approval|mail|lead|article|page|section|document|delivery)_');
+      AND (p.proname LIKE 'vr\_%' OR p.proname ~ '^(customer|bank|invoice|prepayment|payment|receipt|quotation|approval|mail|lead|article|page|section|document|delivery|shipment)_');
   RETURN QUERY SELECT 'functions: invoker rights and a pinned search_path', CASE WHEN n = 0 THEN 'PASS' ELSE 'FAIL' END, n || ' function(s) are SECURITY DEFINER or lack a fixed search_path';
 
   -- 6. State (informational) --------------------------------------------------------

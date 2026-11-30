@@ -297,6 +297,14 @@ export interface DeliveriesRow {
   shipperContact: string | null
   shipperPhone: string | null
   shipperEmail: string | null
+  commodity: string
+  serviceType: string
+  transportMode: string
+  etd: Date | null
+  eta: Date | null
+  trackingVisible: boolean
+  publicOrigin: string
+  publicDestination: string
 }
 
 export interface DeliveryItemsRow {
@@ -779,6 +787,106 @@ export interface SettingsRow {
   updatedAt: Date
 }
 
+export interface ShipmentImportBatchesRow {
+  id: number
+  digest: string
+  actorId: number | null
+  createdAt: Date
+  rowCount: number
+}
+
+export interface ShipmentNotificationIntentsRow {
+  id: number
+  eventId: number
+  kind: string
+  recipient: string
+  dedupeKey: string
+  createdAt: Date
+  nextAttemptAt: Date
+  completedAt: Date | null
+  attempts: number
+  lastError: string
+}
+
+export interface ShipmentStatusesRow {
+  code: string
+  labelEn: string
+  labelId: string
+  category: string
+  position: number
+  active: boolean
+  systemOnly: boolean
+  publicDefault: boolean
+  notify: boolean
+  color: string
+  publicRemarksEn: string
+  publicRemarksId: string
+  notifyConsignee: boolean
+  notifyShipper: boolean
+  notifyCustomer: boolean
+}
+
+export interface ShipmentTrackingEventsRow {
+  id: number
+  deliveryId: number
+  statusCode: string
+  eventAt: Date
+  recordedAt: Date
+  location: string
+  publicRemarks: string
+  publicRemarksEn: string
+  publicRemarksId: string
+  internalRemarks: string
+  publicVisible: boolean
+  notifyRequested: boolean
+  actorId: number | null
+  source: string
+  eventKey: string
+  proofId: number | null
+  supersedesId: number | null
+  invalidatedAt: Date | null
+  invalidatedBy: number | null
+  invalidationReason: string | null
+}
+
+export interface ShipmentTrackingEvidenceRow {
+  id: number
+  eventId: number
+  storageKey: string
+  sha256: string
+  contentType: string
+  createdAt: Date
+}
+
+export interface ShipmentTrackingOverviewRow {
+  id: number | null
+  number: string | null
+  status: string | null
+  customerId: number | null
+  origin: string | null
+  destination: string | null
+  shipmentReference: string | null
+  consigneeName: string | null
+  createdAt: Date | null
+  deliveredAt: Date | null
+  eta: Date | null
+  etd: Date | null
+  serviceType: string | null
+  transportMode: string | null
+  commodity: string | null
+  trackingVisible: boolean | null
+  trackingStatus: string | null
+  lastEventAt: Date | null
+  trackingCategory: string | null
+}
+
+export interface ShipmentTrackingRateLimitsRow {
+  ipHash: string
+  attempts: string
+  blockedUntil: Date | null
+  touchedAt: Date
+}
+
 export interface SignerAuthoritiesRow {
   id: number
   profileId: number
@@ -905,7 +1013,7 @@ export const DATE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   broadcast_settings: ['updatedAt'],
   coverage: ['verifiedAt'],
   customers: ['createdAt'],
-  deliveries: ['createdAt', 'updatedAt', 'issuedAt', 'deliveredAt'],
+  deliveries: ['createdAt', 'updatedAt', 'issuedAt', 'deliveredAt', 'etd', 'eta'],
   delivery_proofs: ['serverTime', 'rejectedAt'],
   document_artifacts: ['createdAt'],
   document_attestations: ['issuedAt'],
@@ -930,6 +1038,12 @@ export const DATE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   receipts: ['createdAt', 'stampUploadedAt'],
   revisions: ['createdAt'],
   settings: ['updatedAt'],
+  shipment_import_batches: ['createdAt'],
+  shipment_notification_intents: ['createdAt', 'nextAttemptAt', 'completedAt'],
+  shipment_tracking_events: ['eventAt', 'recordedAt', 'invalidatedAt'],
+  shipment_tracking_evidence: ['createdAt'],
+  shipment_tracking_overview: ['createdAt', 'deliveredAt', 'eta', 'etd', 'lastEventAt'],
+  shipment_tracking_rate_limits: ['blockedUntil', 'touchedAt'],
   signer_authorities: ['grantedAt', 'validUntil', 'revokedAt'],
   signer_credentials: ['createdAt', 'lastUsedAt', 'revokedAt'],
   signer_profiles: ['createdAt', 'updatedAt'],

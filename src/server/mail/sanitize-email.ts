@@ -15,7 +15,7 @@ const HEX = /^#[0-9a-fA-F]{3,8}$/
 const SIZE = /^(?:auto|0|\d+(?:\.\d+)?(?:px|%)?)$/
 const SPACE = /^(?:0|\d+(?:\.\d+)?px)(?: (?:0|\d+(?:\.\d+)?px)){0,3}$/
 const BORDER = /^(?:0|\d{1,2}px (?:solid|dashed) #[0-9a-fA-F]{6})$/
-const THEME_LINKS = /^\$(?:admin_url|pod_url|verify_url|approval_url)$/
+const THEME_LINKS = /^\$(?:admin_url|pod_url|verify_url|approval_url|tracking_url)$/
 const VALID_URL = /^(?:https:\/\/[^\s"'<>]+|mailto:[^\s"'<>]+|\/(?!\/)[^\s"'<>]*)$/i
 
 function cleanLink(input: string, allowVariables: boolean): boolean {

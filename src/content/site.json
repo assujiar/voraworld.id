@@ -331,6 +331,10 @@
     [
       "Contact",
       "/contact"
+    ],
+    [
+      "Track & Trace",
+      "/track"
     ]
   ],
   "navLabels": {
@@ -341,7 +345,8 @@
       "/network": "Network",
       "/insights": "Insights",
       "/faq": "FAQ",
-      "/contact": "Contact"
+      "/contact": "Contact",
+      "/track": "Track & Trace"
     },
     "id": {
       "/about": "Tentang",
@@ -350,7 +355,8 @@
       "/network": "Jaringan",
       "/insights": "Wawasan",
       "/faq": "FAQ",
-      "/contact": "Kontak"
+      "/contact": "Kontak",
+      "/track": "Lacak Pengiriman"
     }
   },
   "seoTitles": {

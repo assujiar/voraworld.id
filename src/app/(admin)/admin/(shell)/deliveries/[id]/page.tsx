@@ -1,3 +1,4 @@
+import { ShipmentTrackingPanel } from '@/components/admin/ShipmentTrackingPanel'
 import { notFound } from 'next/navigation'
 import { deliveryStatusAction, rejectProofAction, resendReceivedAction } from '@/actions/deliveries'
 import { VerificationPanel } from '@/components/admin/VerificationPanel'
@@ -66,6 +67,7 @@ export default async function DeliveryDetail({ params, searchParams }: { params:
         {d.status === 'draft' ? <p className="note mini">A draft is marked DRAFT on every page and its QR code does not work yet. Issuing makes the QR code live; to change an issued note, void it and write a new one.</p> : null}
       </div>
 
+      <ShipmentTrackingPanel id={id} number={d.number} status={d.status}/>
       <div className="admin-panel">
         <h3>Proof of delivery</h3>
         {!proofs.length ? <p className="note">{d.status === 'issued' ? 'Waiting for the driver to scan the QR code on the printed note and record the delivery.' : 'No proof of delivery yet. It can be given only after the note is issued.'}</p> : null}

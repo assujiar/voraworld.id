@@ -1,1 +1,3 @@
 *.sql text eol=lf
+src/content/stamp-art.ts text eol=lf
+src/content/helvetica-metrics.ts text eol=lf

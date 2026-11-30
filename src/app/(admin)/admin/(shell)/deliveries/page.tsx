@@ -1,50 +1,8 @@
-import { AdminPage, ListLoad, day, type Notices } from '@/components/admin/AdminPage'
-import { many, searchClause } from '@/server/data'
-import { AsyncButton } from '@/components/feedback/AsyncButton'
-import { StepForm } from '@/components/feedback/StepForm'
-import { DELIVERY_LABEL, label } from '@/server/finance/labels'
-
-const STATUSES = ['draft', 'issued', 'delivered', 'void']
-
-export default async function Deliveries({ searchParams }: { searchParams: Promise<Notices & { q?: string; status?: string }> }) {
-  const sp = await searchParams
-  const q = (sp.q ?? '').trim().slice(0, 120)
-  const status = STATUSES.includes(sp.status ?? '') ? sp.status! : ''
-  return (
-    <AdminPage heading="Delivery Notes" sp={sp}>
-      <div className="admin-panel">
-        <div className="inline-actions" style={{ justifyContent: 'space-between', marginBottom: 14 }}>
-          <p className="note" style={{ margin: 0 }}>A delivery note (surat jalan) carries a QR code. The receiver scans it, signs on their phone and photographs the goods: that is the proof of delivery.</p>
-          <a className="button" href="/admin/deliveries/new">New delivery note</a>
-        </div>
-        <StepForm className="inline-actions" style={{ marginBottom: 14 }}>
-          <input name="q" defaultValue={q} placeholder="Search number, consignee, destination or reference" />
-          <select name="status" defaultValue={status}><option value="">All status</option>{STATUSES.map((s) => <option key={s} value={s}>{label(DELIVERY_LABEL, s)}</option>)}</select>
-          <AsyncButton className="button">Filter</AsyncButton>
-        </StepForm>
-        <ListLoad filters={[q, status]} what="delivery notes" columns={6}><DeliveryRows q={q} status={status} /></ListLoad>
-      </div>
-    </AdminPage>
-  )
-}
-
-async function DeliveryRows({ q, status }: { q: string; status: string }) {
-  const clause = await searchClause(q, ['number', 'consignee_name', 'destination', 'shipment_reference', 'po_number'])
-  const rows = await many('deliveries', (f) => {
-    let b = clause ? f.or(clause) : f
-    if (status) b = b.eq('status', status)
-    return b.order('id', { ascending: false })
-  }, 'id,number,status,consignee_name,destination,delivery_date,delivered_at,created_at', 300)
-  return (
-      <table><thead><tr><th>Delivery note</th><th>Consignee</th><th>Destination</th><th>Date</th><th>Status</th><th>Received</th></tr></thead><tbody>
-          {rows.length ? rows.map((r) => (
-            <tr key={r.id as number}>
-              <td><a href={`/admin/deliveries/${r.id}`}>{r.number as string}</a></td>
-              <td>{r.consigneeName as string}</td><td>{r.destination as string}</td><td>{r.deliveryDate as string}</td>
-              <td><span className="status">{label(DELIVERY_LABEL, r.status)}</span></td>
-              <td>{r.deliveredAt ? day(r.deliveredAt as Date) : '-'}</td>
-            </tr>
-          )) : <tr><td colSpan={6}>No delivery notes found.</td></tr>}
-        </tbody></table>
-  )
-}
+import { AdminPage, type Notices } from '@/components/admin/AdminPage'
+import { requirePageUser } from '@/server/page-auth'
+import { many } from '@/server/data'
+import { shipmentList,PAGE_SIZE,type ShipmentFilters } from '@/server/tracking/list'
+import { DELIVERY_LABEL,label } from '@/server/finance/labels'
+const text=(v:unknown)=>String(v??'')
+const date=(v:unknown)=>v?new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(new Date(String(v))):'–'
+export default async function Deliveries({searchParams}:{searchParams:Promise<Notices&ShipmentFilters>}){await requirePageUser();const sp=await searchParams;const [{f,total,rows},statuses,customers]=await Promise.all([shipmentList(sp),many('shipment_statuses',q=>q.order('position'),'code,label_en,color'),many('customers',q=>q.order('name'),'id,name')]);const labels=new Map(statuses.map(s=>[s.code,s])),names=new Map(customers.map(c=>[c.id,c.name]));const params=(page:number,format?:string)=>new URLSearchParams({...Object.fromEntries(Object.entries(f).map(([k,v])=>[k,String(v)])),page:String(page),...(format?{format}:{})}).toString();return <AdminPage heading="Shipment Management" sp={sp} newHref="/admin/deliveries/new" newLabel="New delivery note"><div className="admin-panel"><p className="note">Each shipment uses its existing delivery note number and POD workflow.</p><form className="inline-actions"><input name="q" defaultValue={f.q} placeholder="Tracking number, customer, route or reference"/><select name="status" defaultValue={f.status}><option value="">All document states</option>{['draft','issued','delivered','void'].map(s=><option key={s} value={s}>{label(DELIVERY_LABEL,s)}</option>)}</select><select name="tracking" defaultValue={f.tracking}><option value="">All tracking statuses</option>{statuses.map(s=><option key={text(s.code)} value={text(s.code)}>{text(s.labelEn)}</option>)}</select><select name="customer" defaultValue={f.customer}><option value="">All customers</option>{customers.map(c=><option key={text(c.id)} value={text(c.id)}>{text(c.name)}</option>)}</select><input name="service" defaultValue={f.service} placeholder="Service type (exact)"/><input name="mode" defaultValue={f.mode} placeholder="Transport mode (exact)"/><label>Created from<input type="date" name="from" defaultValue={f.from}/></label><label>To<input type="date" name="to" defaultValue={f.to}/></label><label><input type="checkbox" name="overdue" value="1" defaultChecked={f.overdue==='1'}/> Overdue only</label><select name="sort" defaultValue={f.sort}><option value="created_at">Newest created</option><option value="eta">Earliest ETA</option><option value="last_event_at">Latest event</option><option value="delivered_at">Latest delivered</option><option value="number">Tracking number</option></select><button className="button">Filter</button><a href="/admin/deliveries" className="button-outline">Reset</a></form><div className="inline-actions" style={{margin:'16px 0'}}><a className="button-outline" href={`/admin/tracking/export?${params(1,'csv')}`}>Export CSV</a><a className="button-outline" href={`/admin/tracking/export?${params(1,'xlsx')}`}>Export Excel</a><a className="button-outline" href="/admin/tracking/import">Bulk update</a></div><div style={{overflowX:'auto'}}><table><thead><tr><th>Tracking number</th><th>Customer</th><th>Route</th><th>Service / mode</th><th>Document / tracking</th><th>ETA (WIB)</th><th>Last update (WIB)</th></tr></thead><tbody>{rows.map(r=><tr key={text(r.id)}><td><a href={`/admin/deliveries/${r.id}`}>{text(r.number)}</a><br/><span className="mini muted">{r.trackingVisible&&r.status!=='draft'?'Public':'Private'}</span></td><td>{text(names.get(r.customerId))||'–'}</td><td>{text(r.origin)} → {text(r.destination)}</td><td>{text(r.serviceType)}<br/>{text(r.transportMode)}</td><td>{label(DELIVERY_LABEL,r.status)}<br/><strong style={{color:text(labels.get(r.trackingStatus)?.color)||undefined}}>{text(labels.get(r.trackingStatus)?.labelEn)||'–'}</strong></td><td>{date(r.eta)}</td><td>{date(r.lastEventAt)}</td></tr>)}{!rows.length&&<tr><td colSpan={7}>No shipments found.</td></tr>}</tbody></table></div><div className="inline-actions" style={{justifyContent:'space-between',marginTop:16}}><span>{total} shipments · Page {f.page} / {Math.max(1,Math.ceil(total/PAGE_SIZE))}</span>{f.page>1&&<a className="button-outline" href={`?${params(f.page-1)}`}>Previous</a>}{f.page*PAGE_SIZE<total&&<a className="button-outline" href={`?${params(f.page+1)}`}>Next</a>}</div></div></AdminPage>}

@@ -1,6 +1,8 @@
 'use server'
 import { ActionError, adminRun, adminRunForm, type FormState } from '@/server/action'
 import { createDelivery, rejectProof, resendReceivedEmail, setDeliveryStatus, updateDelivery, type DeliveryInput } from '@/server/delivery/deliveries'
+import { afterResponse } from '@/server/after'
+import { dispatchShipmentNotifications } from '@/server/tracking/notifications'
 import { publicBaseUrl } from '@/server/env'
 import { rowsFromForm } from '@/server/form-rows'
 import { int, rawStr, str } from '@/server/http'
@@ -39,6 +41,7 @@ export async function deliveryStatusAction(form: FormData) {
   return adminRun(form, async ({ user }) => {
     const id = int(form, 'record')
     await setDeliveryStatus(user.id, id, str(form, 'action', 10))
+    afterResponse(() => dispatchShipmentNotifications(publicBaseUrl()))
     return { to: `/admin/deliveries/${id}`, notice: 'Delivery note state updated' }
   })
 }
@@ -56,6 +59,7 @@ export async function resendReceivedAction(form: FormData) {
     const id = int(form, 'record')
     if (!id) throw new ActionError('Delivery note not found', 404)
     await resendReceivedEmail(user.id, id, publicBaseUrl())
+    afterResponse(() => dispatchShipmentNotifications(publicBaseUrl()))
     return { to: `/admin/deliveries/${id}`, notice: 'The email was queued' }
   })
 }

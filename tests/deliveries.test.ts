@@ -40,6 +40,7 @@ const noise = (w: number, h: number) => { const raw = Buffer.alloc(w * h * 3); f
 let png: string, jpeg: string
 beforeAll(async () => {
   actor = (await createUser('delivery@example.invalid', 'admin')).id
+  await sql`select shipment_set_enabled(${actor},true)`
   customer = await saveCustomer(actor, null, { name: 'PT Pengirim', email: 'c@pengirim.example', address: 'Jl. Kantor 1', taxId: '', currency: 'IDR', termsDays: '14' })
   quotation = await validatedQuotation(actor, customer)
   png = 'data:image/png;base64,' + (await noise(120, 60).png().toBuffer()).toString('base64')
@@ -65,7 +66,7 @@ describe('delivery notes', () => {
   it('numbers a note under the customer, keeps its quotation and cargo rows in order, and edits only a draft', async () => {
     const id = await createDelivery(actor, note())
     const d = (await deliveryBy('id', id))!
-    expect(d.number).toMatch(/^DLV-VORA-C[A-F0-9]{10}-202610-\d{5}$/)
+    expect(d.number).toMatch(/^DLV-VORA-[0-9A-HJKMNP-TV-Z]{16}$/)
     expect(d).toMatchObject({ status: 'draft', customerId: customer, quotationId: quotation, consigneeName: 'PT Penerima', consigneeAddress: 'Jl. Gudang 5, Bekasi', consigneeEmail: 'gudang@penerima.example' })
     expect(d.items.map((i) => [i.description, i.quantity, i.unit])).toEqual([['Cartons of parts', '24', 'ctn'], ['Pallet of cables', '2', 'pcs']])
     expect(d.captureToken).not.toEqual(d.viewToken)
@@ -210,6 +211,7 @@ describe('proof of delivery', () => {
     await submitProof(proof(d.captureToken), BASE)
     const jobs = await sql`select event, recipient, html from email_jobs where event like 'delivery_received_%' and html like ${'%' + d.number + '%'} order by event`
     expect(jobs.map((j) => [j.event, j.recipient])).toEqual([['delivery_received_admin', 'ops@voraworld.id'], ['delivery_received_customer', 'gudang@penerima.example']])
+    expect(String(jobs.find(j=>j.event==='delivery_received_customer')?.html)).toContain(`/en/track#number=${d.number}`)
     expect(jobs[1].html).toContain(`${BASE}/pod/view/${d.viewToken}`)
     await resendReceivedEmail(actor, d.id, BASE)
     await expect(resendReceivedEmail(actor, (await issued()).id, BASE)).rejects.toMatchObject({ status: 409 })
@@ -330,5 +332,45 @@ describe('shipper and consignee are separate parties', () => {
     const draft = await createDelivery(actor, note(parties))
     await updateDelivery(actor, draft, note({ ...parties, shipperName: 'PT Sumber Baru', shipperAddress: 'Jl. Baru 3, Cikarang' }))
     expect(await deliveryBy('id', draft)).toMatchObject({ shipperName: 'PT Sumber Baru', shipperAddress: 'Jl. Baru 3, Cikarang' })
+  })
+})
+
+describe('shipment tracking integration',()=>{
+  it('publishes only allowlisted data, synchronizes POD and corrections, and keeps one canonical number',async()=>{
+    const d=await issued()
+    const hash='a'.repeat(64),lookup=async()=>{
+      const [r]=await sql`select shipment_public_lookup(${hash},${d.number}) as result`
+      return r.result as {shipment: {status:{code:string};events:Array<{code:string;remarks:string}>;number:string;delivered_at:string|null}|null}
+    }
+    expect((await lookup()).shipment?.status.code).toBe('REGISTERED')
+    await sql`select shipment_metadata(${actor},${d.id},${sql.json({public_origin:'Jakarta',public_destination:'Bekasi',tracking_visible:true})})`
+    const publicEvent={event_key:'manual:integration-public-'+d.id,status_code:'IN_TRANSIT',event_at:new Date().toISOString(),location:'Cikarang',public_remarks:'On the way',internal_remarks:'INTERNAL_SECRET',public_visible:true}
+    await sql`select shipment_add_event(${actor},${d.id},${sql.json(publicEvent)})`
+    await sql`select shipment_add_event(${actor},${d.id},${sql.json(publicEvent)})`
+    await sql`select shipment_add_event(${actor},${d.id},${sql.json({...publicEvent,event_key:'manual:integration-private-'+d.id,status_code:'ON_HOLD',public_visible:false,public_remarks:'PRIVATE_MILESTONE'})})`
+    let result=await lookup();expect(result.shipment?.status.code).toBe('IN_TRANSIT');expect(result.shipment?.events.filter(e=>e.code==='IN_TRANSIT')).toHaveLength(1)
+    expect(JSON.stringify(result)).not.toMatch(/INTERNAL_SECRET|PRIVATE_MILESTONE|capture_token|view_token|consignee|signature|latitude|receiver/)
+    await expect(sql`select shipment_add_event(${actor},${d.id},${sql.json({...publicEvent,event_key:'manual:fake-delivered-'+d.id,status_code:'DELIVERED'})})`).rejects.toThrow(/active manual status/)
+    const received=await submitProof(proof(d.captureToken),BASE)
+    result=await lookup();expect(result.shipment?.status.code).toBe('DELIVERED');expect(new Date(result.shipment!.delivered_at!).getTime()).toBe(received.at.getTime());expect(result.shipment?.number).toBe(d.number)
+    await rejectProof(actor,d.id,'Integration correction')
+    result=await lookup();expect(result.shipment?.status.code).toBe('IN_TRANSIT');expect(result.shipment?.delivered_at).toBeNull();expect(result.shipment?.events.some(e=>e.code==='DELIVERED')).toBe(false)
+    await submitProof(proof(d.captureToken),BASE);result=await lookup();expect(result.shipment?.status.code).toBe('DELIVERED');expect(result.shipment?.events.filter(e=>e.code==='DELIVERED')).toHaveLength(1)
+    const [counts]=await sql`select count(*)::int as n from shipment_tracking_events where delivery_id=${d.id} and status_code='DELIVERED'`;expect(counts.n).toBe(2)
+    await sql`select shipment_metadata(${actor},${d.id},${sql.json({tracking_visible:false})})`;expect((await lookup()).shipment).toBeNull()
+    expect((await deliveryBy('id',d.id))?.number).toBe(d.number)
+  })
+  it('rate-limits concurrent public lookups atomically and never exposes a draft',async()=>{
+    const id=await createDelivery(actor,note()),d=(await deliveryBy('id',id))!,hash='b'.repeat(64)
+    const calls=await Promise.all(Array.from({length:12},()=>sql`select shipment_public_lookup(${hash},${d.number}) as result`));const results=calls.map(r=>r[0].result as {limited?:boolean;shipment?:unknown})
+    expect(results.filter(r=>r.limited)).toHaveLength(2);expect(results.filter(r=>!r.limited).every(r=>r.shipment===null)).toBe(true)
+  })
+  it('keeps a legacy number trackable after activation without changing its tokens',async()=>{
+    const d=await issued(),legacy='DLV-VORA-C8A4D10B09F-202611-04721'
+    // Model a record from before 0043 without creating a second number in the application.
+    await sql`update deliveries set number=${legacy} where id=${d.id}`
+    const [r]=await sql`select shipment_public_lookup(${'c'.repeat(64)},${legacy}) as result`
+    expect((r.result as {shipment:{number:string}}).shipment.number).toBe(legacy)
+    expect((await deliveryBy('id',d.id))?.captureToken).toBe(d.captureToken);expect((await deliveryBy('id',d.id))?.viewToken).toBe(d.viewToken)
   })
 })

@@ -1,0 +1,13 @@
+import {describe,it,expect} from 'vitest'
+import {normalizeTracking,TRACKING_NUMBER,trackingLink} from '@/lib/tracking/format'
+import {shipmentTime,parseCSV,normalizeImport,csvCell,IMPORT_HEADERS} from '@/lib/tracking/input'
+import {makeXlsx} from '@/lib/tracking/xlsx'
+const opaque='DLV-VORA-7K4M9X2H8T6P3W5R',legacy='DLV-VORA-C8A4D10B09F-202611-04721'
+describe('tracking utilities',()=>{
+ it('accepts both canonical formats; rejects other document numbers and unsafe characters',()=>{expect(TRACKING_NUMBER.test(opaque)).toBe(true);expect(TRACKING_NUMBER.test(legacy)).toBe(true);expect(TRACKING_NUMBER.test('INV-VORA-C8A4D10B09F-202611-04721')).toBe(false);expect(TRACKING_NUMBER.test(opaque+'?token=x')).toBe(false);expect(normalizeTracking(' '+opaque.toLowerCase()+' ')).toBe(opaque)})
+ it('keeps the tracking identifier in the URL fragment',()=>{const url=new URL(trackingLink('https://voraworld.id',legacy,'id'));expect(url.pathname).toBe('/id/track');expect(url.search).toBe('');expect(new URLSearchParams(url.hash.slice(1)).get('number')).toBe(legacy)})
+ it('parses local dates as WIB and validates impossible dates',()=>{expect(shipmentTime('2026-11-30 10:30')).toBe('2026-11-30T03:30:00.000Z');expect(shipmentTime('2026-11-30T10:30:45+08:00')).toBe('2026-11-30T02:30:45.000Z');expect(shipmentTime('',true)).toBeNull();expect(()=>shipmentTime('2026-02-31 10:30')).toThrow();expect(()=>shipmentTime('2026-11-30 25:30')).toThrow()})
+ it('parses quoted CSV fields and rejects malformed rows',()=>{expect(parseCSV('\uFEFFa,b\r\n"foo, bar","he said ""hi"""\r\n')).toEqual([['a','b'],['foo, bar','he said "hi"']]);expect(()=>parseCSV('a,"unclosed')).toThrow();expect(()=>parseCSV('a,"b"x')).toThrow()})
+ it('defaults import visibility and notifications to private/off; normalizes optional updates',()=>{const rows=normalizeImport([['tracking_number','status_code','event_time'],[opaque,'in_transit','2026-11-30 10:30']]);expect(rows[0]).toMatchObject({number:opaque,status_code:'IN_TRANSIT',public_visible:false,notify_requested:false});expect(normalizeImport([['tracking_number','status_code','event_time','shipment_visible'],[legacy,'PICKED_UP','2026-11-30 10:30','yes']])[0].metadata).toEqual({tracking_visible:true});expect(()=>normalizeImport([['tracking_number','status_code','event_time'],['wrong','PICKED_UP','2026-11-30 10:30']])).toThrow(/Row 2/)})
+ it('protects CSV exports from formula injection and produces XLSX text cells',()=>{expect(csvCell('=2+2')).toBe('"\'=2+2"');expect(csvCell('normal')).toBe('"normal"');const wb=makeXlsx([IMPORT_HEADERS,[opaque,'IN_TRANSIT','2026-11-30 10:30']]);expect(wb.slice(0,4)).toEqual(Uint8Array.from([80,75,3,4]));expect(new TextDecoder().decode(wb)).toContain('t="inlineStr"')})
+})

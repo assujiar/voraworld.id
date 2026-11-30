@@ -27,6 +27,11 @@ export function LangSwitch({ locale, named = false, modes = [] }: { locale: 'en'
       next = `/${other}/insights`
       try { if (alt) { const u = new URL(alt); if (u.pathname.startsWith(`/${other}/insights/`)) next = u.pathname } } catch { /* keep the list */ }
     }
+    if (/^\/track\/?$/.test(rest)) {
+      const sync = () => setHref(`/${other}${rest}${window.location.hash}`)
+      sync(); window.addEventListener('hashchange',sync); window.addEventListener('vora:tracking-number',sync)
+      return () => { window.removeEventListener('hashchange',sync); window.removeEventListener('vora:tracking-number',sync) }
+    }
     setHref(next)
     if (/^\/request-quote\/?$/.test(rest)) {
       const sync = () => { const mode = (document.getElementById('rfq-mode') as HTMLSelectElement | null)?.value ?? ''; setHref(`/${other}${rest}${modes.includes(mode) ? '?mode=' + encodeURIComponent(mode) : ''}`) }

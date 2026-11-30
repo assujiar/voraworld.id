@@ -1,0 +1,23 @@
+/** Read the first worksheet of a small .xlsx in the browser. Reject formulas/ZIP64/encryption, cap decompression. No server uploads. */
+export async function readXlsx(file:File):Promise<string[][]>{
+ if(file.size>2_000_000)throw new Error('Excel file exceeds 2 MB')
+ const bytes=new Uint8Array(await file.arrayBuffer()),v=new DataView(bytes.buffer),dec=new TextDecoder();let end=-1
+ for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(v.getUint32(i,true)===0x06054b50&&i+22+v.getUint16(i+20,true)===bytes.length){end=i;break}
+ if(end<0)throw new Error('Invalid XLSX archive')
+ const count=v.getUint16(end+10,true);let off=v.getUint32(end+16,true);if(count>300||off>=end||v.getUint16(end+4,true)||v.getUint16(end+6,true))throw new Error('Unsupported ZIP archive')
+ const entries=new Map<string,{method:number;size:number;packed:number;offset:number}>()
+ for(let i=0;i<count;i++){if(off+46>end||v.getUint32(off,true)!==0x02014b50)throw new Error('Invalid ZIP directory');const n=v.getUint16(off+28,true),extra=v.getUint16(off+30,true),comment=v.getUint16(off+32,true),flags=v.getUint16(off+8,true);if(flags&1||off+46+n+extra+comment>end)throw new Error('Encrypted or invalid XLSX');const name=dec.decode(bytes.subarray(off+46,off+46+n));entries.set(name,{method:v.getUint16(off+10,true),size:v.getUint32(off+24,true),packed:v.getUint32(off+20,true),offset:v.getUint32(off+42,true)});off+=46+n+extra+comment}
+ const read=async(name:string)=>{const e=entries.get(name);if(!e)throw new Error(`Missing ${name}`);if(e.size>3_000_000||e.packed>2_000_000||e.offset+30>bytes.length||v.getUint32(e.offset,true)!==0x04034b50)throw new Error('Unsupported XLSX entry');const start=e.offset+30+v.getUint16(e.offset+26,true)+v.getUint16(e.offset+28,true);if(start+e.packed>bytes.length)throw new Error('Invalid ZIP entry');const data=bytes.slice(start,start+e.packed);let content:Uint8Array
+  if(e.method===0)content=data;else if(e.method===8){const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();const chunks:Uint8Array[]=[];let n=0;try{for(;;){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>3_000_000){await reader.cancel();throw new Error('XLSX entry too large')}chunks.push(value)}}finally{reader.releaseLock()}content=new Uint8Array(n);let p=0;for(const chunk of chunks){content.set(chunk,p);p+=chunk.length}}else throw new Error('Unsupported compression')
+  if(content.length!==e.size)throw new Error('Invalid XLSX entry length');const xml=dec.decode(content);if(/<!DOCTYPE|<!ENTITY/i.test(xml))throw new Error('Unsafe XML');const doc=new DOMParser().parseFromString(xml,'application/xml');if(doc.getElementsByTagName('parsererror').length)throw new Error('Invalid XLSX XML');return doc
+ }
+ const all=(node:Document|Element,name:string)=>Array.from(node.getElementsByTagNameNS('*',name))
+ const wb=await read('xl/workbook.xml'),rels=await read('xl/_rels/workbook.xml.rels'),sheet=all(wb,'sheet')[0];if(!sheet)throw new Error('No worksheet')
+ const rid=sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sheet.getAttribute('r:id'),rel=all(rels,'Relationship').find(x=>x.getAttribute('Id')===rid),target=rel?.getAttribute('Target')||'';if(rel?.getAttribute('TargetMode')==='External'||target.includes('..')||!/^\/?(?:xl\/)?worksheets\/[A-Za-z0-9_.-]+\.xml$/.test(target))throw new Error('Unsupported worksheet location')
+ const path=target.startsWith('/')?target.slice(1):target.startsWith('xl/')?target:`xl/${target}`
+ const strings=entries.has('xl/sharedStrings.xml')?all(await read('xl/sharedStrings.xml'),'si').map(x=>all(x,'t').map(t=>t.textContent||'').join('')):[]
+ const ws=await read(path),rows:string[][]=[];for(const row of all(ws,'row')){const cells:string[]=[];for(const cell of all(row,'c')){if(all(cell,'f').length)throw new Error('Formulas are not accepted; paste values only');const addr=cell.getAttribute('r')||'',m=/^([A-Z]{1,2})\d+$/.exec(addr);if(!m)throw new Error('Invalid cell address');let col=0;for(const c of m[1])col=col*26+c.charCodeAt(0)-64;if(col>12)throw new Error('Use the import template columns');const type=cell.getAttribute('t'),value=all(cell,'v')[0]?.textContent||'';cells[col-1]=type==='s'?strings[Number(value)]??'':type==='inlineStr'?all(cell,'t').map(t=>t.textContent||'').join(''):type==='b'?(value==='1'?'true':'false'):value}
+  if(cells.some(c=>c?.trim()))rows.push(Array.from({length:cells.length},(_,i)=>cells[i]??''));if(rows.length>201)throw new Error('Maximum 200 rows')
+ }
+ const width=rows[0]?.length||0;return rows.map(row=>{if(row.length>width)throw new Error('Extra columns');return Array.from({length:width},(_,i)=>row[i]??'')})
+}

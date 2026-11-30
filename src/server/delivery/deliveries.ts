@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { trackingLink } from '@/lib/tracking/format'
 import { PDFDocument } from 'pdf-lib'
 import { many, one, rpc } from '../data'
 import { recordAudit } from '../audit'
@@ -260,7 +261,7 @@ export async function submitProof(input: ProofInput, baseUrl: string): Promise<R
   }
 
   const at = new Date(result.server_time)
-  const context = { delivery_number: result.number, consignee_name: result.consignee_name, receiver_name: name, received_at: `${businessDateTime(at)} WIB` }
+  const context = { tracking_number: result.number, tracking_url: trackingLink(baseUrl, result.number), delivery_number: result.number, consignee_name: result.consignee_name, receiver_name: name, received_at: `${businessDateTime(at)} WIB` }
   if (result.consignee_email) {
     await bestEffort('delivery_received_customer', () => enqueue('delivery_received_customer', result.consignee_email, { ...context, pod_url: `${baseUrl}/pod/view/${result.view_token}` }, { dedupeKey: `delivery-received-customer-${result.proof_id}`, verify: [{ kind: 'pod', id: result.proof_id }] }))
   }
@@ -281,7 +282,7 @@ export async function resendReceivedEmail(actorId: number, id: number, baseUrl: 
   const rule = await one('email_rules', (q) => q.eq('key', 'delivery_received_customer'), 'enabled')
   if (!conf?.enabled || !rule?.enabled) throw new ActionError('Enable SMTP and the delivery_received_customer email rule first', 409)
   const queued = await enqueue('delivery_received_customer', d.consigneeEmail as string, {
-    delivery_number: d.number, consignee_name: d.consigneeName, receiver_name: proof.receiverName, received_at: `${businessDateTime(proof.serverTime as Date)} WIB`, pod_url: `${baseUrl}/pod/view/${d.viewToken}`,
+    tracking_number: d.number, tracking_url: trackingLink(baseUrl, String(d.number)), delivery_number: d.number, consignee_name: d.consigneeName, receiver_name: proof.receiverName, received_at: `${businessDateTime(proof.serverTime as Date)} WIB`, pod_url: `${baseUrl}/pod/view/${d.viewToken}`,
   }, { dedupeKey: `delivery-resend-${proof.id}-${Math.floor(Date.now() / 60_000)}`, verify: [{ kind: 'pod', id: proof.id as number }] })
   if (!queued) throw new ActionError('Email delivery is disabled', 409)
   await recordAudit(actorId, 'resend-received-email', 'delivery', id, d.number as string)

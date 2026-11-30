@@ -3,7 +3,7 @@ import { emailAddress } from './address'
 import { getMailConfig } from './config'
 import { renderTemplate } from './template'
 import { send, type Attachment } from './transport'
-import { publicBaseUrl } from '../env'
+import { publicBaseUrl,PRODUCTION_ORIGIN } from '../env'
 import type { DocumentKind } from '../verification'
 import { resolveVerifyLinks, withVerificationLinks, type VerifyLink } from './verification-links'
 
@@ -31,7 +31,14 @@ export async function enqueue(event: string, recipient: string, context: Record<
   const to = emailAddress(recipient)
   const rendered = await renderTemplate(event, context)
   const { subject } = rendered
-  const html = withVerificationLinks(rendered.html, await linksFor(context, [...(opts.verify ?? []), ...(opts.attachmentKind && opts.attachmentId ? [{ kind: opts.attachmentKind as DocumentKind, id: opts.attachmentId }] : [])]), publicBaseUrl())
+  let html = withVerificationLinks(rendered.html, await linksFor(context, [...(opts.verify ?? []), ...(opts.attachmentKind && opts.attachmentId ? [{ kind: opts.attachmentKind as DocumentKind, id: opts.attachmentId }] : [])]), publicBaseUrl())
+  // Existing customized POD templates keep their wording. Append the canonical tracking link if absent.
+  if (event === 'delivery_received_customer' && typeof context.tracking_url === 'string' && !html.includes(context.tracking_url) && (await one('settings', q => q.eq('key','shipment_tracking_enabled'),'value'))?.value === 'true') {
+    const url = new URL(context.tracking_url)
+    if ([new URL(publicBaseUrl()).origin, PRODUCTION_ORIGIN].includes(url.origin) && /^\/(en|id)\/track$/.test(url.pathname) && /^#number=DLV-VORA-[A-Z0-9-]+$/.test(url.hash)) {
+      html += `<p>Tracking number: <strong>${url.hash.slice(8)}</strong><br><a href="${url.href}">Track &amp; Trace / Lacak pengiriman</a></p>`
+    }
+  }
   if (opts.dedupeKey) {
     const prior = await one('email_jobs', (q) => q.eq('dedupe_key', opts.dedupeKey!), 'id,status')
     if (prior) return prior as { id: number; status: string }
@@ -100,6 +107,10 @@ export async function dispatch(baseUrl: string, limit = 10): Promise<DispatchRes
   const result: DispatchResult = { sent: 0, failed: 0 }
   for (const job of [...jobs].sort((a, b) => (a.id as number) - (b.id as number))) {
     try {
+      if (['delivery_received_customer','delivery_received_admin','shipment_milestone'].includes(String(job.event)) && job.dedupeKey && !(await rpc<boolean>('shipment_mail_is_valid',{p_dedupe:job.dedupeKey}))) {
+        await update('email_jobs',{status:'failed',error:'Tracking event invalidated; do not retry'},q=>q.eq('id',job.id as number))
+        result.failed++; continue
+      }
       const attachment = await attachmentsFor(job as never, baseUrl)
       // A message that carries a document always carries its verification link, even if its template (or a job queued before this was added) has none.
       const list = await many('email_job_attachments', (q) => q.eq('job_id', job.id as number).order('position').order('id'), 'kind,document_id')

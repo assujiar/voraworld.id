@@ -3,6 +3,7 @@ import { agentCleanup } from '@/server/agent/security'
 import { afterResponse } from '@/server/after'
 import { publicBaseUrl } from '@/server/env'
 import { dispatch } from '@/server/mail/outbox'
+import { drainShipmentNotifications } from '@/server/tracking/notifications'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -17,6 +18,7 @@ export async function GET(request: Request) {
   const headers = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' }
   if (secret.length < 32 || !given || !safeEqual(given, secret)) return new Response('Unauthorized', { status: 401, headers })
   if (process.env.VORA_AGENT_ENABLED !== 'false') afterResponse(() => agentCleanup())
+  try { await drainShipmentNotifications(publicBaseUrl(),30) } catch(e) { console.error("Shipment notification retry failed", e) }
   const result = await dispatch(publicBaseUrl(), 30)
   return Response.json(result, { headers })
 }

@@ -12,6 +12,7 @@ const SAMPLE: Record<string, string> = {
   invoice_number: 'INV-VORA-C0000000000-202610-00001', invoice_status: 'Lunas', payment_amount: 'IDR 12.500.000', payment_date: '30 Oct 2026', payment_reference: 'TRF-88421',
   outstanding_amount: 'IDR 0', consignee_name: 'PT Penerima Jaya', receiver_name: 'Siti Aminah', delivered_at: '30 Oct 2026 14:20 WIB',
   valid_until: '30 Nov 2026', approval_expiry: '14 Nov 2026', reply_message: 'Terima kasih, kami kirim penawaran besok pagi.', delivery_number: 'DLV-VORA-C0000000000-202610-00001', received_at: '30 Oct 2026 14:20 WIB', signer_title: 'Direktur',
+  tracking_number: 'DLV-VORA-7K4M9X2H8T6P3W5R', tracking_url: '/en/track#number=DLV-VORA-7K4M9X2H8T6P3W5R', shipment_status: 'In transit / Dalam perjalanan', event_at: '30 Nov 2026 10:30',
   admin_url: '/admin', pod_url: '/pod/view/contoh', verify_url: '/verify/contoh', approval_url: '/quotation-approval/contoh', signer_name: 'Budi Santoso',
 }
 
@@ -20,7 +21,7 @@ const names = (text: string) => [...new Set([...text.matchAll(/\$(?:([_a-zA-Z][_
 /** The variables a template can use: those of its default text (the ones the application fills in) and any it already uses. */
 export function variablesOf(key: string, subject = '', html = ''): string[] {
   const base = (events as Record<string, { subject: string; html: string }>)[key]
-  return [...new Set([...names(`${base?.subject ?? ''} ${base?.html ?? ''}`), ...names(`${subject} ${html}`)])]
+  return [...new Set([...names(`${base?.subject ?? ''} ${base?.html ?? ''}`), ...names(`${subject} ${html}`), ...(key === 'delivery_received_customer' ? ['tracking_number','tracking_url'] : [])])]
 }
 
 /**

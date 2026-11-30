@@ -8,6 +8,7 @@ import { BASE_URL, fillItems, openContext, phone, received, scalar, seedValidate
  */
 test('a delivery note is issued, signed for on a phone, and its proof is checked', async ({ browser }) => {
   test.setTimeout(240_000)
+  await scalar(`select shipment_set_enabled(null,true)`)
   const problems: string[] = []
   const { context: adminContext, page: admin } = await openContext(browser)
   trackProblems(admin, 'admin', problems, { strict4xx: true })
@@ -48,7 +49,7 @@ test('a delivery note is issued, signed for on a phone, and its proof is checked
     await admin.waitForURL(/\/admin\/deliveries\/\d+(\?|$)/)
     id = admin.url().match(/deliveries\/(\d+)/)![1]
     number = (await admin.locator('h3').first().innerText()).split(/\s/)[0]
-    expect(number).toMatch(/^DLV-VORA-C[0-9A-F]{10}-\d{6}-\d{5}$/)
+    expect(number).toMatch(/^DLV-VORA-[0-9A-HJKMNP-TV-Z]{16}$/)
     await expect(admin.locator('h3 .status')).toContainText(/draft/i)
     await expect(admin.locator('body')).toContainText('PT Pengirim Sentosa')                                            // the detail page shows both parties
     await expect(admin.locator('body')).toContainText('Jl. Industri 12, Cikarang, Bekasi 17530')
@@ -58,6 +59,9 @@ test('a delivery note is issued, signed for on a phone, and its proof is checked
     await expect(admin.locator('h3 .status')).toContainText(/issued/i)
     link = (await admin.locator('a[href^="/pod/"]').first().getAttribute('href'))!
     expect(link).toMatch(/^\/pod\/[A-Za-z0-9_-]{40,}$/)
+    const response = await admin.request.post('/api/tracking/lookup',{data:{number}})
+    expect(response.status()).toBe(200)
+    expect((await response.json()).shipment.status.code).toBe('REGISTERED')
   })
 
   await test.step('on the phone: the page may ask for the location, is not indexed, and refuses an empty form', async () => {
@@ -116,6 +120,11 @@ test('a delivery note is issued, signed for on a phone, and its proof is checked
     const view = await anon.newPage()
     await view.goto(viewLink)
     await expect(view.locator('h1')).toContainText('RECEIVED')
+    const tracked = await anon.request.post('/api/tracking/lookup',{data:{number}})
+    expect((await tracked.json()).shipment.status.code).toBe('DELIVERED')
+    await view.goto(`/id/track#number=${number}`)
+    await expect(view.getByRole('heading',{name:'Barang diterima',exact:true}).first()).toBeVisible()
+    await view.goto(viewLink)
     await expect(view.locator('body')).toContainText('Siti Aminah')
     expect(await view.locator('img[alt="Signature of the receiver"]').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
     expect((await anon.request.get(`/admin/deliveries/${id}/evidence/signature?proof=1`, { maxRedirects: 0 })).status()).not.toBe(200)   // not without signing in

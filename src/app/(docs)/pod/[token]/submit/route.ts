@@ -1,3 +1,5 @@
+import { afterResponse } from '@/server/after'
+import { dispatchShipmentNotifications } from '@/server/tracking/notifications'
 import { clientIp } from '@/server/auth/cookies'
 import { MAX_SUBMISSION_BYTES, submitProof } from '@/server/delivery/deliveries'
 import { publicBaseUrl } from '@/server/env'
@@ -29,6 +31,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       latitude: text(b.latitude, 40), longitude: text(b.longitude, 40), accuracy: text(b.accuracy, 40), locationStatus: text(b.locationStatus, 20), locationNote: text(b.locationNote, 300),
       deviceTime: text(b.deviceTime, 60), ip: clientIp(request.headers), userAgent: request.headers.get('user-agent') ?? '',
     }, publicBaseUrl())
+    afterResponse(() => dispatchShipmentNotifications(publicBaseUrl()))
     return json({ ok: true, number: received.number, receiver: received.receiver, at: received.at.toISOString() }, 200)
   } catch (e) {
     if (e instanceof ActionError) return json({ ok: false, error: e.message }, e.status)

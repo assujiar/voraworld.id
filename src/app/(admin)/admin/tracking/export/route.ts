@@ -1,0 +1,7 @@
+import {requireUser} from '@/server/auth/guard'
+import {errorResponse,HttpError} from '@/server/http'
+import {count,many} from '@/server/data'
+import {trackingQuery,type ShipmentFilters} from '@/server/tracking/list'
+import {csvCell} from '@/lib/tracking/input'
+import {makeXlsx} from '@/lib/tracking/xlsx'
+export async function GET(request:Request){try{await requireUser(request);const p=new URL(request.url).searchParams,{build,ordered}=await trackingQuery(Object.fromEntries(p) as ShipmentFilters);const total=await count('shipment_tracking_overview',build);if(total>5000)throw new HttpError(422,'Export limited to 5000 shipments; narrow your filters');const rows=await many('shipment_tracking_overview',ordered);const cols=['number','customerId','origin','destination','serviceType','transportMode','commodity','status','trackingStatus','etd','eta','deliveredAt','lastEventAt','trackingVisible'];const values=[cols,...rows.map(r=>cols.map(c=>r[c] instanceof Date?(r[c] as Date).toISOString():r[c]??''))];const xlsx=p.get('format')==='xlsx';return new Response(xlsx?Buffer.from(makeXlsx(values)):'\uFEFF'+values.map(r=>r.map(csvCell).join(',')).join('\r\n'),{headers:{'content-type':xlsx?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'text/csv; charset=utf-8','content-disposition':`attachment; filename="VORA-shipments.${xlsx?'xlsx':'csv'}"`,'cache-control':'no-store','x-content-type-options':'nosniff'}})}catch(e){return errorResponse(e)}}
