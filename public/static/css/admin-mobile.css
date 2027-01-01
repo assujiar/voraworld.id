@@ -297,3 +297,7 @@ html[data-sheet],html[data-sheet] body{overflow:hidden}
 .admin-body .broadcast-selection .button{width:100%}
 .admin-body .admin-sidebar .menu-account>:is(p,h5,span,strong):first-child{text-transform:none;letter-spacing:0;font-size:.82rem;font-weight:600;color:#5d6b74;padding:6px 4px 7px}
 .admin-body .m-sheet__body form>.button,.admin-body .m-sheet__body form>.button-outline{margin-top:14px!important}
+.admin-body .admin-main summary{position:relative;padding-right:30px}
+.admin-body .admin-main summary::after{position:absolute;right:4px;top:50%;margin:-7px 0 0}
+.admin-body .admin-main details[open]>summary::after{margin-top:-2px}
+.admin-body .admin-main ul{padding-left:20px}

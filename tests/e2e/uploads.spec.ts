@@ -25,7 +25,7 @@ test('an upload shows the bytes really sent, then the stored result', async ({ b
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: -1, uploadThroughput: 400 * 1024 })
   await page.setInputFiles('input[name=image]', { name: 'big.png', mimeType: 'image/png', buffer: file })
   await page.fill('input[name=alt]', 'Noise test image')
-  const button = page.locator('button:has-text("Upload"), button.is-busy').first()
+  const button = page.locator('.m-sheet__body button:has-text("Upload"), button.is-busy').first()
   await button.click({ noWaitAfter: true })
 
   const seen: number[] = []
