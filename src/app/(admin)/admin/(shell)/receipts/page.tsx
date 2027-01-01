@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/admin/DataTable'
 import { fileHref } from '@/content/file-names'
 import { AdminPage, ListLoad, day, type Notices } from '@/components/admin/AdminPage'
 import { many, withRelated } from '@/server/data'
@@ -25,7 +26,7 @@ async function ReceiptRows() {
   const r1 = await withRelated(r0, 'invoices', 'invoiceId', { number: 'invoiceNumber', currency: 'currency' })
   const rows = await withRelated(r1, 'payments', 'paymentId', { amount_minor: 'amountMinor' })
   return (
-      <table><thead><tr><th>Receipt</th><th>Invoice</th><th>Amount</th><th>Issued</th><th>Status</th><th>PDF</th></tr></thead><tbody>
+      <DataTable wide={['Invoice']}><thead><tr><th>Receipt</th><th>Invoice</th><th>Amount</th><th>Issued</th><th>Status</th><th>PDF</th></tr></thead><tbody>
           {rows.length ? rows.map((r) => (
             <tr key={r.id as number}>
               <td><a href={`/admin/receipts/${r.id}`}>{r.number as string}</a></td>
@@ -35,7 +36,7 @@ async function ReceiptRows() {
               <td>{r.status === 'void' ? '—' : <a href={fileHref(`/admin/receipts/${r.id}/pdf`, r.number as string)}>PDF</a>}</td>
             </tr>
           )) : <tr><td colSpan={6}>No receipts yet.</td></tr>}
-        </tbody></table>
+        </tbody></DataTable>
   )
 }
 
@@ -43,7 +44,7 @@ async function PrepaymentRows() {
   const p0 = await many('prepayment_receipts', (f) => f.order('id', { ascending: false }), 'id,number,status,created_at,stamp_required,amount_minor,currency,invoice_id', 300)
   const pre = await withRelated(p0, 'invoices', 'invoiceId', { number: 'invoiceNumber' })
   return (
-      <table><thead><tr><th>Pre-payment receipt</th><th>Invoice</th><th>Amount</th><th>Created</th><th>Status</th><th>PDF</th></tr></thead><tbody>
+      <DataTable wide={['Invoice']}><thead><tr><th>Pre-payment receipt</th><th>Invoice</th><th>Amount</th><th>Created</th><th>Status</th><th>PDF</th></tr></thead><tbody>
           {pre.length ? pre.map((r) => (
             <tr key={r.id as number}>
               <td><a href={`/admin/prepayment-receipts/${r.id}`}>{r.number as string}</a></td>
@@ -53,6 +54,6 @@ async function PrepaymentRows() {
               <td>{r.status === 'void' ? '—' : <a href={fileHref(`/admin/prepayment-receipts/${r.id}/pdf`, r.number as string)}>PDF</a>}</td>
             </tr>
           )) : <tr><td colSpan={6}>No pre-payment receipts yet.</td></tr>}
-        </tbody></table>
+        </tbody></DataTable>
   )
 }

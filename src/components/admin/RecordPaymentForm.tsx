@@ -1,3 +1,4 @@
+import { Sheet } from '@/components/admin/Sheet'
 import { recordPaymentAction } from '@/actions/finance'
 import { ActionForm, FInput, FSelect, Submit } from '@/components/admin/ActionForm'
 
@@ -6,7 +7,7 @@ export function RecordPaymentForm({ invoiceId, currency, today, banks }: { invoi
     <>
       <h3>Register a payment (pending bank confirmation)</h3>
       <p className="note">Entering a transfer does not change the outstanding balance. Only Finance can confirm that the funds were really credited to the company bank account, and a receipt exists only after that.</p>
-      <ActionForm action={recordPaymentAction}>
+      <Sheet label="Register a payment"><ActionForm action={recordPaymentAction}>
         <input type="hidden" name="record" value={invoiceId} />
         <div className="admin-form-grid">
           <div className="field"><label>Amount ({currency})</label><FInput name="amount" required inputMode="decimal" /></div>
@@ -18,7 +19,7 @@ export function RecordPaymentForm({ invoiceId, currency, today, banks }: { invoi
           </div>
         </div>
         <Submit>Save payment for bank confirmation</Submit>
-      </ActionForm>
+      </ActionForm></Sheet>
     </>
   )
 }

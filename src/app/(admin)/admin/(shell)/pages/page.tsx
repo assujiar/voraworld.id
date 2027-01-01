@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/admin/DataTable'
 import { AdminPage, ListLoad, type Notices } from '@/components/admin/AdminPage'
 import { many, type Row } from '@/server/data'
 import { PUBLISH_LABEL, label } from '@/server/finance/labels'
@@ -25,13 +26,13 @@ async function pageRows(): Promise<Row[]> {
 async function PageRows() {
   const rows = await pageRows()
   return (
-      <table><thead><tr><th>Page</th><th>Locale</th><th>Status</th><th>Sections</th><th></th></tr></thead><tbody>
+      <DataTable><thead><tr><th>Page</th><th>Locale</th><th>Status</th><th>Sections</th><th></th></tr></thead><tbody>
           {rows.length ? rows.map((r) => (
             <tr key={r.id as number}>
               <td><a href={`/admin/pages/${r.id}`}>{r.title as string}</a><br /><small>/{r.locale as string}/{r.slug as string}</small></td>
               <td>{r.locale as string}</td><td><span className="status">{label(PUBLISH_LABEL, r.status)}</span></td><td>{r.sections as number}</td><td><a href={`/admin/pages/${r.id}`}>Customize</a></td>
             </tr>
           )) : <tr><td colSpan={5}>Create a new page to start.</td></tr>}
-        </tbody></table>
+        </tbody></DataTable>
   )
 }

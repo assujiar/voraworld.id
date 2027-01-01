@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { AppBack } from '@/components/admin/AppBack'
 import { Notice } from '@/components/feedback/Notice'
 import { businessDateTime, today } from '@/server/dates'
 
@@ -9,8 +10,9 @@ export function AdminPage({ heading, sp, newHref, newLabel, children }: { headin
   return (
     <>
       <div className="admin-top">
+        <AppBack />
         <h1>{heading}</h1>
-        <div className="inline-actions">{newHref ? <a className="button" href={newHref}>+ {newLabel}</a> : null}</div>
+        <div className="inline-actions">{newHref ? <a className="button app-new" href={newHref}><span className="app-new__text">+ {newLabel}</span></a> : null}</div>
       </div>
       {sp?.notice || sp?.error ? <Notice key={`${sp.notice ?? ""}|${sp.error ?? ""}`} notice={sp.notice} error={sp.error} /> : null}
       {children}

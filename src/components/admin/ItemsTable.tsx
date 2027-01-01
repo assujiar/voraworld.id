@@ -1,4 +1,5 @@
 'use client'
+import { DataTable } from '@/components/admin/DataTable'
 import { useId, useMemo, useState } from 'react'
 import { useTypedList } from '@/components/admin/ActionForm'
 
@@ -41,7 +42,7 @@ export function ItemsTable({ columns, initial, showAmount, currency = 'IDR', add
     <div className="items-table">
       <span className="sr-only" role="status" aria-live="polite">{said}</span>
       <div style={{ overflowX: 'auto' }}>
-        <table>
+        <DataTable layout="form">
           <thead><tr>{columns.map((c) => <th key={c.key} style={{ width: c.width }}>{c.label}</th>)}{showAmount ? <th style={{ width: '14%' }}>Amount</th> : null}<th style={{ width: 130 }}>Action</th></tr></thead>
           <tbody>
             {rows.map((r, i) => (
@@ -64,7 +65,7 @@ export function ItemsTable({ columns, initial, showAmount, currency = 'IDR', add
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       </div>
       <button type="button" className="button-outline" onClick={add} style={{ marginTop: 8, minHeight: 40 }}>{addLabel}</button>
       {showAmount ? <p className="mini muted" style={{ marginTop: 6 }}>The amount shown is only a preview. The server calculates every amount exactly when you save.</p> : null}

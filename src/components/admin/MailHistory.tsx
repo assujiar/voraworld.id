@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/admin/DataTable'
 import { fmt } from '@/components/admin/AdminPage'
 import { JOB_STATUS_LABEL as LABEL } from '@/server/mail/event-labels'
 import type { MailLine } from '@/server/mail/history'
@@ -8,7 +9,7 @@ export function MailHistory({ lines }: { lines: MailLine[] }) {
   return (
     <div className="admin-panel"><h4>Emails</h4>
       {lines.length ? (
-        <table><thead><tr><th>Queued</th><th>To</th><th>Attachments</th><th>Status</th><th>Detail</th></tr></thead><tbody>
+        <DataTable wide={['To', 'Detail']}><thead><tr><th>Queued</th><th>To</th><th>Attachments</th><th>Status</th><th>Detail</th></tr></thead><tbody>
           {lines.map((l) => (
             <tr key={l.id}>
               <td>{fmt(l.createdAt)}</td><td>{l.recipient}</td><td>{l.attachments} PDF{l.attachments > 1 ? 's' : ''}</td>
@@ -16,7 +17,7 @@ export function MailHistory({ lines }: { lines: MailLine[] }) {
               <td className="mini">{l.sentAt ? `sent ${fmt(l.sentAt)}` : l.error || `${l.attempts} attempt(s)`}</td>
             </tr>
           ))}
-        </tbody></table>
+        </tbody></DataTable>
       ) : <p className="note">No email has been queued for this document yet.</p>}
       <p className="mini muted">SMTP and the matching email rule must be on. Failed emails are retried automatically and from SMTP &amp; Email Rules.</p>
     </div>

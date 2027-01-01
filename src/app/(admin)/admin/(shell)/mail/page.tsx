@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/admin/DataTable'
 import { dispatchMailAction, retryMailJobAction, saveMailConfigAction, saveMailTemplateAction, setMailRuleAction, testMailAction, testTemplateMailAction } from '@/actions/settings'
 import { TemplateEditor } from '@/components/admin/TemplateEditor'
 import { variablesOf } from '@/server/mail/preview'
@@ -40,12 +41,12 @@ export default async function Mail({ searchParams }: { searchParams: Promise<Not
       <div className="admin-panel">
         <h3>Automatic email triggers</h3>
         <p className="mini muted">Enabling a rule sends mail after its associated database event, not when a form is merely opened. Failed delivery remains in the queue.</p>
-        <table><thead><tr><th>Email</th><th>Status</th><th>Action</th></tr></thead><tbody>
+        <DataTable wide={['Email', 'Penerima', 'Kendala', 'Action']}><thead><tr><th>Email</th><th>Status</th><th>Action</th></tr></thead><tbody>
           {rules.map((r) => (
             <tr key={r.key as string} data-key={r.key as string}><td><strong>{eventName(r.key as string)}</strong><br /><small className="muted">{EVENT_LABEL[r.key as string]?.when}</small></td><td>{r.enabled ? 'Aktif' : 'Nonaktif'}</td>
               <td><PendingForm action={setMailRuleAction}><input type="hidden" name="key" value={r.key as string} />{B}<AsyncButton className="button-outline" name="enabled" value={r.enabled ? '0' : '1'}>{r.enabled ? 'Disable' : 'Enable'}</AsyncButton></PendingForm></td></tr>
           ))}
-        </tbody></table>
+        </tbody></DataTable>
       </div>
       <div className="admin-panel">
         <h3>Email templates</h3>
@@ -62,12 +63,12 @@ export default async function Mail({ searchParams }: { searchParams: Promise<Not
         <p className="mini muted">Queued messages are sent only if SMTP is enabled. Successfully accepted mail is marked sent; failed deliveries show the error and retry state.</p>
         <PendingForm action={dispatchMailAction}>{B}<AsyncButton className="button">Process pending emails</AsyncButton></PendingForm>
         <PendingForm action={testMailAction} style={{ margin: '12px 0' }}>{B}<AsyncButton className="button-outline">Send test email to the administrator address</AsyncButton></PendingForm>
-        <table><thead><tr><th>Email</th><th>Penerima</th><th>Status</th><th>Percobaan</th><th>Kendala</th><th></th></tr></thead><tbody>
+        <DataTable wide={['Email', 'Penerima', 'Kendala', 'Action']}><thead><tr><th>Email</th><th>Penerima</th><th>Status</th><th>Percobaan</th><th>Kendala</th><th></th></tr></thead><tbody>
           {jobs.map((j) => (
             <tr key={j.id as number}><td>{eventName(j.event as string)}</td><td>{j.recipient as string}</td><td>{JOB_STATUS_LABEL[j.status as string] ?? (j.status as string)}</td><td>{j.attempts as number}</td><td>{(j.error as string).slice(0, 100)}</td>
               <td>{['failed', 'retry'].includes(j.status as string) ? <PendingForm action={retryMailJobAction}><input type="hidden" name="record" value={j.id as number} />{B}<AsyncButton className="button-outline">Retry</AsyncButton></PendingForm> : null}</td></tr>
           ))}
-        </tbody></table>
+        </tbody></DataTable>
       </div>
     </AdminPage>
   )

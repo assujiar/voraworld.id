@@ -1,4 +1,5 @@
 'use client'
+import { Sheet } from '@/components/admin/Sheet'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 
@@ -60,11 +61,11 @@ export function KnowledgeLibrary({ rows }: { rows: Entry[] }) {
       </section>
       <aside className="kb-side">
         <section className="admin-panel kb-import"><span className="kb-kicker">DOCUMENT IMPORT</span><h2>Import from a file</h2><p>Upload a text-based PDF or DOCX. Extracted content becomes a draft for review, not an automatic publication.</p>
-          <form onSubmit={upload}><div className="field"><label htmlFor="kb-file">Document (max 4 MB)</label><input id="kb-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required onChange={(e)=>setFile(e.target.files?.[0]||null)} /></div>
+          <Sheet label="Import a file"><form onSubmit={upload}><div className="field"><label htmlFor="kb-file">Document (max 4 MB)</label><input id="kb-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required onChange={(e)=>setFile(e.target.files?.[0]||null)} /></div>
             <div className="field"><label htmlFor="kb-locale">Source language</label><select id="kb-locale" value={locale} onChange={(e)=>setLocale(e.target.value)}><option value="en">English</option><option value="id">Bahasa Indonesia</option></select></div>
             <div className="field"><label htmlFor="kb-category">Category</label><select id="kb-category" value={category} onChange={(e)=>setCategory(e.target.value)}>{categories.map((c)=><option key={c} value={c}>{c}</option>)}</select></div>
             {error ? <p className="kb-error" role="alert">{error}</p> : null}<button type="submit" className="button" disabled={!file||uploading}>{uploading ? 'Extracting document…' : 'Import as draft'}</button>
-          </form><p className="kb-hint">Scanned PDFs must be OCR-processed first. Original files are stored privately.</p>
+          </form></Sheet><p className="kb-hint">Scanned PDFs must be OCR-processed first. Original files are stored privately.</p>
         </section>
         <section className="admin-panel kb-import"><span className="kb-kicker">SOURCE PRIORITY</span><h2>What the agent reads</h2><ol><li>Published Admin knowledge</li><li>Public VORA FAQ and services</li><li>Built-in freight reference notes</li></ol><p>Changes are searchable immediately after publishing. No website redeploy needed.</p></section>
       </aside>

@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/admin/DataTable'
 import { notFound } from 'next/navigation'
 import { AdminPage, Back, fmt, type Notices } from '@/components/admin/AdminPage'
 import { count, many, one } from '@/server/data'
@@ -32,7 +33,7 @@ export default async function CampaignPage({params,searchParams}:{params:Promise
   const rows=c?await many('broadcast_deliveries',q=>q.eq('campaign_id',Number(id)).order('id',{ascending:false}), 'recipient_email,status,attempts,sent_at,last_error',100):[]
   return <AdminPage heading={fresh?'New email campaign':String(c?.name)} sp={await searchParams}>
     <BroadcastAudienceProvider key={`${id}|${savedTag}`} initial={savedTag}>
-    <div className="admin-panel"><div className="inline-actions"><a className="button-outline" href="/admin/broadcast">Back to Broadcast</a><span className="status">{status}</span></div>
+    <div className="admin-panel"><div className="inline-actions"><a className="button-outline back-link" href="/admin/broadcast">Back to Broadcast</a><span className="status">{status}</span></div>
       {edit?<PendingForm action={saveBroadcastCampaignAction}>
         <Back to={fresh?'/admin/broadcast/new':`/admin/broadcast/${id}`}/><input name="id" type="hidden" value={fresh?'':id}/>
         <div className="admin-form-grid"><div className="field"><label>Internal campaign name *</label><input name="name" required maxLength={180} defaultValue={c?.name as string||''}/></div>
@@ -57,9 +58,9 @@ export default async function CampaignPage({params,searchParams}:{params:Promise
     </BroadcastAudienceProvider>
     {c && status!=='draft'?<div className="admin-panel"><h3>Delivery report</h3>
       <div className="broadcast-metrics">{counts.map(item=><div key={item.status}><strong>{item.n}</strong><span>{item.status}</span></div>)}</div>
-      <div className="broadcast-scroll"><table><thead><tr><th>Recipient</th><th>Status</th><th>Attempts</th><th>Sent at (WIB)</th><th>Details</th></tr></thead><tbody>
+      <div className="broadcast-scroll"><DataTable wide={['Details']}><thead><tr><th>Recipient</th><th>Status</th><th>Attempts</th><th>Sent at (WIB)</th><th>Details</th></tr></thead><tbody>
         {rows.map(r=><tr key={r.recipientEmail as string}><td>{r.recipientEmail as string}</td><td>{r.status as string}</td><td>{r.attempts as number}</td><td>{r.sentAt?fmt(new Date(r.sentAt as string)):'-'}</td><td>{String(r.lastError||'').slice(0,160)}</td></tr>)}
-      </tbody></table></div><p className="mini muted">Shows the latest 100 delivery records. Totals above cover the entire campaign.</p>
+      </tbody></DataTable></div><p className="mini muted">Shows the latest 100 delivery records. Totals above cover the entire campaign.</p>
     </div>:null}
   </AdminPage>
 }

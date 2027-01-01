@@ -1,3 +1,4 @@
+import { Sheet } from '@/components/admin/Sheet'
 import { createBankAction, updateBankAction } from '@/actions/finance'
 import { ActionForm, FCheckbox, FInput, Submit } from '@/components/admin/ActionForm'
 import { AdminPage, Back, type Notices } from '@/components/admin/AdminPage'
@@ -14,7 +15,7 @@ export default async function BankAccounts({ searchParams }: { searchParams: Pro
         <p className="note">Several accounts are supported. Set one preferred account per currency, then choose which accounts print on each invoice. An invoice keeps a frozen copy of its payment instructions, so editing an account never changes issued invoices.</p>
         <div className="admin-panel">
           <h4>Add bank account</h4>
-          <ActionForm action={createBankAction}>
+          <Sheet label="Add bank account"><ActionForm action={createBankAction}>
             <div className="admin-form-grid">
               <div className="field"><label>Bank name *</label><FInput name="bank_name" maxLength={120} required /></div>
               <div className="field"><label>Account number / IBAN *</label><FInput name="account_number" minLength={5} maxLength={60} required /></div>
@@ -26,7 +27,7 @@ export default async function BankAccounts({ searchParams }: { searchParams: Pro
               <div className="field"><label><FCheckbox name="is_default" value="1" /> Preferred account for this currency</label></div>
             </div>
             <Submit>Add account</Submit>
-          </ActionForm>
+          </ActionForm></Sheet>
         </div>
         {rows.length ? rows.map((b) => (
           <div className="admin-panel" key={b.id}>

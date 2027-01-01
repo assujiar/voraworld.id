@@ -23,6 +23,15 @@ async function inspect(page: Page) {
   }))
 }
 
+/** On a phone no part of an admin page may need a sideways swipe: a table is a list of cards there. */
+async function sideways(page: Page) {
+  return page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.admin-main *')].filter((e) => {
+    const box = e.getBoundingClientRect()
+    if (box.width < 2 || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.tagName)) return false
+    return box.right > window.innerWidth + 1 || (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX))
+  }).slice(0, 3).map((e) => `${e.tagName.toLowerCase()}.${String(e.className)}`))
+}
+
 for (const locale of ['en', 'id'] as const) {
   for (const width of PUBLIC_WIDTHS) {
     test(`public site, ${locale} at ${width}px: no overflow, broken image, console error or heading problem`, async ({ browser }) => {
@@ -88,15 +97,16 @@ for (const width of ADMIN_WIDTHS) {
       if (m.overflow > 1) problems.push(`${path}@${width} overflow ${m.overflow}px`)
       if (m.h1 !== 1) problems.push(`${path}@${width} has ${m.h1} h1 elements`)
       if (m.broken.length) problems.push(`${path}@${width} broken images ${m.broken.join(',')}`)
+      if (width <= 780) problems.push(...(await sideways(page)).map((what) => `${path}@${width} scrolls sideways or is cut off: ${what}`))
     }
 
-    // The menu is grouped; on phones and small tablets it sits behind a button.
+    // The menu is grouped; on phones it is a sheet behind the last tab of the bar at the bottom.
     await page.goto('/admin', { waitUntil: 'networkidle' })
-    if (width <= 1020) {
-      await page.click('.admin-sidebar summary.sidebar-toggle')
+    if (width <= 780) {
+      await page.click('.tabbar__menu')
       await expect(page.locator('.logout-button')).toBeVisible()
     }
-    expect(await page.locator('.admin-sidebar details.menu-group > summary').allTextContents()).toEqual(['Sales & Customers', 'Delivery', 'Finance', 'Documents', 'Website & Content', 'Settings'])
+    expect(await page.locator('.admin-sidebar details.menu-group > summary').allTextContents()).toEqual(['Sales & Customers', 'VORA Virtual Agent', 'Delivery', 'Finance', 'Documents', 'Website & Content', 'Settings'])
 
     await Promise.all([page.waitForURL('**/admin/login'), page.click('.logout-button')])
     await page.goto('/admin', { waitUntil: 'networkidle' })

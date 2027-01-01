@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/admin/DataTable'
 import { AdminPage, type Notices } from '@/components/admin/AdminPage'
 import { InvoiceForm } from '@/components/admin/InvoiceForm'
 import { many, one } from '@/server/data'
@@ -36,7 +37,7 @@ export default async function NewInvoice({ searchParams }: { searchParams: Promi
             {delivered.length ? (
               <StepForm>
                 <input type="hidden" name="customer" value={customer.id as number} /><input type="hidden" name="quotation" value={quotationId} />
-                <table><thead><tr><th></th><th>Delivery note</th><th>Date</th><th>Destination</th><th>Billing</th></tr></thead><tbody>
+                <DataTable><thead><tr><th></th><th>Delivery note</th><th>Date</th><th>Destination</th><th>Billing</th></tr></thead><tbody>
                   {delivered.map((d) => {
                     const billedOn = invoiceOf.get(d.id as number)
                     return (
@@ -47,7 +48,7 @@ export default async function NewInvoice({ searchParams }: { searchParams: Promi
                       </tr>
                     )
                   })}
-                </tbody></table>
+                </tbody></DataTable>
                 <div className="inline-actions" style={{ marginTop: 12 }}><AsyncButton className="button" busy="Menyiapkan form Invoice…">Continue</AsyncButton> <a className="button-outline" href={`/admin/invoices/new?customer=${customer.id}`}>Another quotation</a></div>
               </StepForm>
             ) : <p className="note">This quotation has no delivery note with a recorded proof of delivery yet. <a href={`/admin/deliveries/new?customer=${customer.id}&quotation=${quotationId}`}>Make a delivery note</a></p>}

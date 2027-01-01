@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/admin/DataTable'
 import { BillingPlanPanel, getBillingPlan } from '@/components/admin/BillingPlanPanel'
 import { today } from '@/server/dates'
 import { canReviseQuotation } from '@/lib/commercial-revision'
@@ -39,9 +40,9 @@ export default async function QuotationDetail({ params, searchParams }: { params
           {q.serviceMode || q.origin || q.destination ? <><br />{[q.serviceMode as string, [q.origin as string, q.destination as string].filter(Boolean).join(' → ')].filter(Boolean).join(' · ')}</> : null}
           {q.customerApprovedAt ? <><br />Signed by the customer {fmt(q.customerApprovedAt as Date)}{q.validatedAt ? ` · validated by VORA ${fmt(q.validatedAt as Date)}` : ''}</> : null}</p>
         {q.cargoInfo ? <p className="mini" style={{ whiteSpace: 'pre-wrap' }}><strong>Cargo:</strong> {q.cargoInfo as string}</p> : null}
-        <table><thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
+        <DataTable wide={['Document', 'Review', 'Signer']}><thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
           {items.map((i) => <tr key={i.id as number}><td>{i.description as string}</td><td>{i.quantity as string}</td><td>{i.unit as string}</td><td>{money(i.priceMinor as number, cur)}</td><td>{money(i.amountMinor as number, cur)}</td></tr>)}
-        </tbody></table>
+        </tbody></DataTable>
         <div className="metrics" style={{ margin: '25px 0' }}>
           <div className="metric"><span>Subtotal</span><strong style={{ fontSize: '1.4rem' }}>{money(q.subtotalMinor as number, cur)}</strong></div>
           <div className="metric"><span>Tax ({q.taxPercent as string}%)</span><strong style={{ fontSize: '1.4rem' }}>{money(q.taxMinor as number, cur)}</strong></div>
@@ -76,17 +77,17 @@ export default async function QuotationDetail({ params, searchParams }: { params
           </div>
         ) : <p className="mini muted">Delivery notes and invoices can be made once the quotation is validated.</p>}
         <div className="dashboard-split">
-          <table><thead><tr><th>Delivery note</th><th>Date</th><th>Status</th></tr></thead><tbody>
+          <DataTable wide={['Document', 'Review', 'Signer']}><thead><tr><th>Delivery note</th><th>Date</th><th>Status</th></tr></thead><tbody>
             {deliveries.length ? deliveries.map((d) => <tr key={d.id as number}><td><a href={`/admin/deliveries/${d.id}`}>{d.number as string}</a></td><td>{d.deliveryDate as string}</td><td>{DELIVERY_LABEL[d.status as string] ?? (d.status as string)}</td></tr>) : <tr><td colSpan={3}>None yet.</td></tr>}
-          </tbody></table>
-          <table><thead><tr><th>Invoice</th><th>Status</th><th>Outstanding</th></tr></thead><tbody>
+          </tbody></DataTable>
+          <DataTable wide={['Document', 'Review', 'Signer']}><thead><tr><th>Invoice</th><th>Status</th><th>Outstanding</th></tr></thead><tbody>
             {invoices.length ? invoices.map((i) => <tr key={i.id as number}><td><a href={`/admin/invoices/${i.id}`}>{i.number as string}</a></td><td>{INVOICE_LABEL[i.status as string] ?? (i.status as string)}</td><td>{money(i.outstandingMinor as number, i.currency as string)}</td></tr>) : <tr><td colSpan={3}>None yet.</td></tr>}
-          </tbody></table>
+          </tbody></DataTable>
         </div>
       </div>
       {approvals.length ? (
         <div className="admin-panel"><h4>Customer approval history</h4>
-          <table><thead><tr><th>Request</th><th>Status</th><th>Signer</th><th>Document</th><th>Review</th></tr></thead><tbody>
+          <DataTable wide={['Document', 'Review', 'Signer']}><thead><tr><th>Request</th><th>Status</th><th>Signer</th><th>Document</th><th>Review</th></tr></thead><tbody>
             {approvals.map((a) => (
               <tr key={a.id as number}>
                 <td>#{a.id as number}<br /><small>Expires {fmt(a.expiresAt as Date)} UTC</small></td>
@@ -103,7 +104,7 @@ export default async function QuotationDetail({ params, searchParams }: { params
                 ) : (a.reviewNote as string) || '—'}</td>
               </tr>
             ))}
-          </tbody></table>
+          </tbody></DataTable>
         </div>
       ) : null}
       <VerificationPanel kind="quotation" id={id} />

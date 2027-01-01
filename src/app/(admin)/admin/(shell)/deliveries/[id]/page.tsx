@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/admin/DataTable'
 import { ShipmentTrackingPanel } from '@/components/admin/ShipmentTrackingPanel'
 import { notFound } from 'next/navigation'
 import { deliveryStatusAction, rejectProofAction, resendReceivedAction } from '@/actions/deliveries'
@@ -53,9 +54,9 @@ export default async function DeliveryDetail({ params, searchParams }: { params:
         <dl style={{ margin: '14px 0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
           {facts.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="mini muted">{k}</dt><dd style={{ margin: 0 }}>{v}</dd></div>)}
         </dl>
-        <table><thead><tr><th>#</th><th>Description</th><th>Qty</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>
+        <DataTable title="Description"><thead><tr><th>#</th><th>Description</th><th>Qty</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>
           {d.items.map((i, k) => <tr key={k}><td>{k + 1}</td><td>{i.description}</td><td>{i.quantity}</td><td>{i.unit}</td><td>{i.remarks}</td></tr>)}
-        </tbody></table>
+        </tbody></DataTable>
         {d.notes ? <p style={{ whiteSpace: 'pre-wrap' }}><strong>Notes:</strong> {d.notes}</p> : null}
         {d.status === 'issued' ? <p className="mini muted">Receiver&apos;s address (the QR code on the PDF opens it; share it only with the receiver): <a href={`/pod/${d.captureToken}`} target="_blank" rel="noopener">{base}/pod/{d.captureToken}</a></p> : null}
         <div className="inline-actions">
