@@ -47,7 +47,8 @@
     "react-dom": "19.1.10",
     "remotion": "4.0.539",
     "sanitize-html": "2.18.1",
-    "unpdf": "1.9.1"
+    "unpdf": "1.9.1",
+    "web-push": "4.0.0"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "5.3.0",
@@ -58,6 +59,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@types/sanitize-html": "2.16.2",
+    "@types/web-push": "3.6.4",
     "jsqr": "1.4.0",
     "postgres": "3.4.9",
     "tsx": "4.23.15",

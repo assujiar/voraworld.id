@@ -3,6 +3,7 @@ import { enqueue } from './mail/outbox'
 import { getMailConfig } from './mail/config'
 import { publicBaseUrl } from './env'
 import { ActionError } from './errors'
+import { pushAdmins } from './push/notify'
 import { recordAudit } from './audit'
 import { sha256Hex } from './crypto'
 import { customerPayload, findCustomerMatches, type CustomerFields, type CustomerMatch } from './finance/customers'
@@ -44,6 +45,10 @@ export async function createLead(input: InquiryInput): Promise<{ id: number; ref
   } catch (e) {
     console.error('lead notification skipped:', e instanceof Error ? e.message : e)      // the enquiry is stored; a mail problem must not lose it
   }
+  const who = [input.name, input.company].filter(Boolean).join(', ')
+  pushAdmins(rfq
+    ? { topic: 'rfq', title: 'New quotation request', body: `${who}: ${input.origin} to ${input.destination}`, url: `/admin/leads/${lead.id}` }
+    : { topic: 'lead', title: 'New enquiry', body: who, url: `/admin/leads/${lead.id}` })
   return lead
 }
 

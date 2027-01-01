@@ -1,3 +1,4 @@
+import { pushAdmins } from '../push/notify'
 import { randomBytes } from 'node:crypto'
 import { one, rpc } from '../data'
 import { sha256Hex } from '../crypto'
@@ -189,6 +190,7 @@ export async function submitApproval(input: SubmissionInput): Promise<void> {
       admin_url: `${publicBaseUrl()}/admin/quotations/${submitted.quotation_id}`,
     }, { dedupeKey: `quotation-customer-approved-${submitted.approval_id}` })
   })
+  pushAdmins({ topic: 'quotation_approved', title: 'Quotation signed by the customer', body: `${submitted.number}: ${submitted.signer_name}. Check the signature and stamp.`, url: `/admin/quotations/${submitted.quotation_id}` })
 }
 
 /**

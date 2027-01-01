@@ -1,3 +1,4 @@
+import { pushAdmins } from '@/server/push/notify'
 import { rpc, update } from '@/server/data'
 import { parseVisitorIdentity } from '@/server/agent/identity'
 import { parseSalutation } from '@/server/agent/personalization'
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
       p_phone_key: visitor.phoneKey,
     })
     await setAgentToken(token)
+    pushAdmins({ topic: 'agent_chat', title: 'New VORA Agent chat', body: [visitor.name, visitor.company].filter(Boolean).join(', '), url: '/admin/agent-contacts' })
     return json({ registered: true })
   } catch (e) {
     console.error('VORA agent registration failed:', e instanceof Error ? e.message : 'error')

@@ -17,6 +17,6 @@ export const ADMIN_MENU: Array<{ title: string; links: Array<{ label: string; hr
     { label: 'SEO & Redirects', href: '/admin/seo' },
   ] },
   { title: 'Settings', links: [
-    { label: 'Company Information', href: '/admin/settings' }, { label: 'Email & Notifications', href: '/admin/mail' }, { label: 'Activity Log', href: '/admin/audit' },
+    { label: 'Company Information', href: '/admin/settings' }, { label: 'Email & Notifications', href: '/admin/mail' }, { label: 'Push Notifications', href: '/admin/notifications' }, { label: 'Activity Log', href: '/admin/audit' },
   ] },
 ]

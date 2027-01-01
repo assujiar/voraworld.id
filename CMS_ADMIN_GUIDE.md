@@ -54,3 +54,13 @@ Codes appear in Customers and Leads; they are assigned once and cannot be edited
 6. For a confirmed payment above IDR 5,000,000, or in a foreign currency, the receipt is marked pending e-meterai and must be stamped through an official external mechanism and uploaded before it is delivered. The app never generates an e-meterai itself.
 
 Quotation approval links are not visible in site navigation, are `noindex` and expire. Never send signed customer PDFs as public media assets.
+
+## Push notifications
+
+Settings, Push Notifications turns notifications on for the phone or computer you are using. They cover quotation requests, enquiries, VORA Agent chats, signed quotations and proofs of delivery; each can be switched off per device. Tapping a notification opens the record.
+
+- **iPhone / iPad:** tap Share, Add to Home Screen, open VORA Admin from its icon, sign in, then turn notifications on.
+- **Android:** turn notifications on in the browser, or install the app first from the same page.
+- **Computer:** turn notifications on in Chrome, Edge, Firefox or Safari. The browser may need to be running to receive them.
+
+Logging out stops notifications on that device. A session that merely expires does not.

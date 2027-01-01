@@ -93,3 +93,9 @@ Open `/en` in a private window (no Vercel login), then sign in at `/admin/login`
 | Document QR codes point at another host | `PUBLIC_BASE_URL` is set to something else; clear it |
 
 Removing a signer needs `migrations/0030_signer_profile_removal.sql` (additive; run it in the Supabase SQL editor like 0029). Until it is applied, the Remove button answers that the migration is missing; nothing else depends on it.
+
+## Push notifications for administrators (migration 0048)
+
+Run `migrations/0048_admin_push.sql` in the Supabase SQL editor (additive, once). There are no environment variables: the VAPID key pair is made on first use and kept in `app_secrets` (`push_vapid`). Do not delete that row: every registered device would stop receiving until its owner opens the portal again. Until the migration is applied, `/admin/notifications` says so and nothing else is affected.
+
+Each administrator turns notifications on per device at Settings, Push Notifications. On iPhone and iPad (iOS 16.4+) the portal must first be added to the Home Screen and opened from that icon; the installed app has its own sign-in. Sending is best effort, once, without a queue: the records and the email notifications stay the source of truth. Only addresses of the browsers' own push services are accepted (`PUSH_HOSTS` in `src/server/push/devices.ts`).
