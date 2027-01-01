@@ -91,7 +91,7 @@ describe('the favicon set', () => {
     expect((ICONS.apple as Array<{ url: string }>)[0].url).toBe('/apple-touch-icon.png?v=5'); expect(MANIFEST).toBe('/site.webmanifest')
     for (const layout of ['src/app/(site)/[locale]/layout.tsx', 'src/app/(docs)/layout.tsx', 'src/app/(admin)/layout.tsx']) {
       const s = readFileSync(layout, 'utf8')
-      expect(s, layout).toContain('icons: ICONS'); expect(s, layout).toContain('manifest: MANIFEST'); expect(s, layout).not.toContain('vora-a-icon-primary')
+      expect(s, layout).toContain('icons: ICONS'); expect(s, layout).toContain(layout.includes('(admin)') ? 'manifest: ADMIN_MANIFEST' : 'manifest: MANIFEST'); expect(s, layout).not.toContain('vora-a-icon-primary')
     }
   })
 })

@@ -9,6 +9,8 @@
  *   public/icon-192.png, icon-512.png   the rounded square for Android and for installed sites
  *   public/icon-maskable-512.png   the wordmark on a full navy square, inside the safe zone, for the shapes Android cuts out
  *   public/apple-touch-icon.png    180 px, a full navy square without transparency (iOS rounds it itself)
+ *   public/icon-badge-96.png       the wordmark alone, white on nothing: Android shows only its outline in the status bar, next to a notification
+ *   public/admin.webmanifest       the portal as an app of its own (Home Screen or desktop shortcut that opens /admin), which web push on iPhone needs
  * Run: npm run build:favicons
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -57,6 +59,8 @@ const edge = `<rect x="5" y="5" width="502" height="502" rx="${RADIUS - 5}" fill
 const badge = (pad: number, bold = 0) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="${RADIUS}" fill="${NAVY}"/>${edge}${wordmark(pad, bold)}</svg>`
 const square = (pad: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="${NAVY}"/>${wordmark(pad)}</svg>`
 
+const glyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${wordmark(40, BOLD_32)}</svg>`
+
 const png = (svg: string, size: number) => sharp(Buffer.from(svg), { density: Math.max(72, (72 * size * 4) / 512) }).resize(size, size, { kernel: 'lanczos3' }).png({ compressionLevel: 9, effort: 10, palette: true, quality: 95 }).toBuffer()
 
 /** An .ico file holding PNG images (every browser since IE 9 reads them). */
@@ -87,6 +91,18 @@ async function main() {
   out('icon-maskable-512.png', await png(square(116), 512))
   // iOS rounds the corners by itself (about 22% of the width), so the icon keeps clear of them.
   out('apple-touch-icon.png', await sharp(Buffer.from(square(70)), { density: 288 }).resize(180, 180).flatten({ background: NAVY }).png({ compressionLevel: 9, effort: 10 }).toBuffer())
+  out('icon-badge-96.png', await png(glyph, 96))
+  const shortcut = (name: string, url: string) => ({ name, url, icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }] })
+  out('admin.webmanifest', JSON.stringify({
+    id: '/admin', name: 'VORA Admin', short_name: 'VORA Admin', description: 'VORA business portal: leads, quotations, deliveries and invoices.',
+    start_url: '/admin', scope: '/admin', display: 'standalone', background_color: NAVY, theme_color: NAVY,
+    icons: [
+      { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+    shortcuts: [shortcut('Leads', '/admin/leads'), shortcut('Quotations', '/admin/quotations'), shortcut('Shipments', '/admin/deliveries'), shortcut('Invoices', '/admin/invoices')],
+  }, null, 2) + '\n')
   out('site.webmanifest', JSON.stringify({
     name: 'VORA', short_name: 'VORA', description: 'Bringing the World Within Reach.', start_url: '/', display: 'browser', background_color: NAVY, theme_color: NAVY,
     icons: [

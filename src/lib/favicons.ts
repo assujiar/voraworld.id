@@ -16,3 +16,5 @@ export const ICONS = {
   apple: [{ url: '/apple-touch-icon.png' + V, sizes: '180x180', type: 'image/png' }],
 } satisfies Icons
 export const MANIFEST = '/site.webmanifest'
+/** The portal is installed as an app of its own (it opens /admin without browser bars). iPhone allows web push only to a site installed this way. */
+export const ADMIN_MANIFEST = '/admin.webmanifest'

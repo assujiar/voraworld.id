@@ -1,3 +1,4 @@
+import { pushAdmins } from '../push/notify'
 import { randomBytes } from 'node:crypto'
 import { deliveryReferenceContext,referenceContext } from '../tracking/reference'
 import { trackingLink } from '@/lib/tracking/format'
@@ -270,6 +271,7 @@ export async function submitProof(input: ProofInput, baseUrl: string): Promise<R
     const conf = await getMailConfig()
     if (conf?.enabled) await enqueue('delivery_received_admin', (conf.adminEmail as string | null) || 'info@voraworld.id', { ...context, admin_url: `${baseUrl}/admin/deliveries/${result.delivery_id}` }, { dedupeKey: `delivery-received-admin-${result.proof_id}` })
   })
+  pushAdmins({ topic: 'delivery_received', title: condition === 'good' ? 'Goods received' : 'Goods received with a problem', body: `${result.number}: received by ${name}`, url: `/admin/deliveries/${result.delivery_id}` })
   return { number: result.number, consignee: result.consignee_name, receiver: name, courier: courierName, at }
 }
 
