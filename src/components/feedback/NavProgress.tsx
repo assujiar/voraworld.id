@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  */
 const GIVE_UP_MS = 20_000
 const ACK_MS = 1400
-const NOT_A_PAGE = /(\.(pdf|csv|json|xml|zip|png|jpe?g|webp|svg)(\/|$)|\/(pdf|pod-pdf|source|file|artifact|evidence|ceremony|upload|uploads|static)(\/|$))/i
+export const NOT_A_PAGE = /(\.(pdf|csv|json|xml|zip|png|jpe?g|webp|svg)(\/|$)|\/(pdf|pod-pdf|source|file|artifact|evidence|ceremony|upload|uploads|static)(\/|$))/i
 
 export function NavProgress() {
   const pathname = usePathname()

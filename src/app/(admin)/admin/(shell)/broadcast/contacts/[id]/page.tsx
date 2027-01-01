@@ -25,7 +25,7 @@ export default async function ContactEdit({params,searchParams}:{params:Promise<
             <option value="unverified">Unverified, do not send</option><option value="subscribed">Subscribed, evidence recorded</option><option value="unsubscribed">Unsubscribed, do not send</option>
           </select></div>
           <div className="field wide"><label htmlFor="contact-evidence">Consent evidence / basis (required when subscribed)</label><textarea id="contact-evidence" name="consent_evidence" rows={3} defaultValue={c?.consentEvidence as string||''} placeholder="When, how and from whom opt-in was obtained; reference to consent record"/></div>
-        </div><div className="inline-actions"><AsyncButton className="button">Save contact</AsyncButton><a className="button-outline" href="/admin/broadcast">Back to Broadcast</a></div>
+        </div><div className="inline-actions"><AsyncButton className="button">Save contact</AsyncButton><a className="button-outline back-link" href="/admin/broadcast">Back to Broadcast</a></div>
       </PendingForm>
     </div>
   </AdminPage>

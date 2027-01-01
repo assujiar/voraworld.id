@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/admin/DataTable'
 import { notFound } from 'next/navigation'
 import { documentStatusAction } from '@/actions/documents'
 import { AdminPage, Back, fmt, type Notices } from '@/components/admin/AdminPage'
@@ -69,9 +70,9 @@ export default async function DocumentDetail({ params, searchParams }: { params:
           </div>
         ) : null}
         {stored.invoices?.length ? (
-          <table><thead><tr><th>Invoice</th><th>Issued</th><th>Due</th><th>Outstanding (when saved)</th></tr></thead><tbody>
+          <DataTable><thead><tr><th>Invoice</th><th>Issued</th><th>Due</th><th>Outstanding (when saved)</th></tr></thead><tbody>
             {stored.invoices.map((i) => <tr key={i.id}><td><a href={`/admin/invoices/${i.id}`}>{i.number}</a></td><td>{i.issuedAt}</td><td>{i.dueAt}</td><td>{money(i.outstandingMinor, i.currency)}</td></tr>)}
-          </tbody></table>
+          </tbody></DataTable>
         ) : null}
         {ver && !ver.revoked && status !== 'void' ? <p className="mini muted">Verification address (printed on the PDF as a QR code and a link): <a href={`/verify/${ver.token}`} target="_blank" rel="noopener">{publicBaseUrl()}/verify/{ver.token as string}</a></p> : null}
         <div className="inline-actions">

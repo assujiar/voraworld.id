@@ -1,3 +1,5 @@
+import { Sheet } from '@/components/admin/Sheet'
+import { DataTable } from '@/components/admin/DataTable'
 import { discardSigningAction, uploadAndSignAction } from '@/actions/signing'
 import { AdminPage, fmt, type Notices } from '@/components/admin/AdminPage'
 import { PasskeyRegister } from '@/components/admin/PasskeyRegister'
@@ -61,7 +63,7 @@ export default async function Signing({ searchParams }: { searchParams: Promise<
       <div className="admin-panel">
         <h4>Documents you can sign</h4>
         {asked.length ? (
-          <table><thead><tr><th>Document</th><th>Purpose</th><th>Asked</th><th>Expires</th><th /></tr></thead><tbody>
+          <DataTable><thead><tr><th>Document</th><th>Purpose</th><th>Asked</th><th>Expires</th><th /></tr></thead><tbody>
             {asked.map((r) => (
               <tr key={r.id as number}>
                 <td><a href={link(r.kind as string, r.documentId as number)}>{number(r.kind as string, r.documentId as number)}</a><br /><small className="muted">{r.ref as string}</small></td>
@@ -69,14 +71,14 @@ export default async function Signing({ searchParams }: { searchParams: Promise<
                 <td><a className="button" href={`/admin/signing/${r.id}`}>Open and sign</a></td>
               </tr>
             ))}
-          </tbody></table>
+          </tbody></DataTable>
         ) : <p className="mini muted">Nobody has asked you to sign a document. A document appears here only when somebody asked you to sign it.</p>}
       </div>
       {started.length ? (
         <div className="admin-panel">
           <h4>Started by you, not finished</h4>
           <p className="mini muted">Signings you began yourself and did not complete. Continue one to place your mark and sign, or drop it: nothing was signed, and a document you uploaded only to sign it is withdrawn.</p>
-          <table><thead><tr><th>Document</th><th>Started</th><th /></tr></thead><tbody>
+          <DataTable><thead><tr><th>Document</th><th>Started</th><th /></tr></thead><tbody>
             {started.map((r) => (
               <tr key={r.id as number}>
                 <td><a href={link(r.kind as string, r.documentId as number)}>{number(r.kind as string, r.documentId as number)}</a><br /><small className="muted">{r.ref as string}</small></td>
@@ -89,14 +91,14 @@ export default async function Signing({ searchParams }: { searchParams: Promise<
                 </td>
               </tr>
             ))}
-          </tbody></table>
+          </tbody></DataTable>
         </div>
       ) : null}
       {ready && mayUpload ? (
         <div className="admin-panel">
           <h4>Sign a third party&apos;s document</h4>
           <p className="mini muted">Upload a PDF that somebody else issued and sign it yourself: nobody has to ask you. The file is kept as it arrived, then you place your mark on the pages, confirm and sign with your passkey. The mark carries your name and position, with the document&apos;s verification link and QR code.</p>
-          <PendingForm action={uploadAndSignAction} className="admin-form">
+          <Sheet label="Upload a PDF to sign"><PendingForm action={uploadAndSignAction} className="admin-form">
             <div className="field"><label htmlFor="sign-pdf">PDF to sign</label><input id="sign-pdf" type="file" name="source_pdf" accept="application/pdf,.pdf" required />
               <span className="mini muted">A readable PDF without a password and without a digital signature of its own.</span></div>
             <div className="field"><label htmlFor="sign-title">Title or kind of the document</label><input id="sign-title" name="source_title" required maxLength={160} placeholder="For example: Cooperation agreement with PT Mitra" /></div>
@@ -104,15 +106,15 @@ export default async function Signing({ searchParams }: { searchParams: Promise<
             <div className="field"><label htmlFor="sign-ref">Number of the original document (optional)</label><input id="sign-ref" name="source_reference" maxLength={100} /></div>
             <div className="field"><label htmlFor="sign-lang">Language of the verification page</label><select id="sign-lang" name="language" defaultValue="id"><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></div>
             <AsyncButton className="button" busy="Menyiapkan dokumen untuk ditandatangani…">Upload and continue to sign</AsyncButton>
-          </PendingForm>
+          </PendingForm></Sheet>
         </div>
       ) : ready ? <div className="admin-panel"><p className="mini muted">To sign a third party&apos;s document yourself, another administrator must grant you authority for it (&quot;seal&quot;, or all) on <a href="/admin/signers">Signers</a>.</p></div> : null}
       <div className="admin-panel">
         <h4>What you signed</h4>
         {signed.length ? (
-          <table><thead><tr><th>Document</th><th>Purpose</th><th>Signed</th><th>Reference</th></tr></thead><tbody>
+          <DataTable><thead><tr><th>Document</th><th>Purpose</th><th>Signed</th><th>Reference</th></tr></thead><tbody>
             {signed.map((e) => <tr key={e.ref as string}><td><a href={link(e.kind as string, e.documentId as number)}>{number(e.kind as string, e.documentId as number)}</a></td><td>{purpose(e.purpose)}</td><td>{fmt(e.signedAt as Date)}</td><td>{e.ref as string}</td></tr>)}
-          </tbody></table>
+          </tbody></DataTable>
         ) : <p className="mini muted">Nothing yet.</p>}
       </div>
     </AdminPage>

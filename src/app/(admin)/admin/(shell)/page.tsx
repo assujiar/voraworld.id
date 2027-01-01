@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/admin/DataTable'
 import { AdminPage, type Notices } from '@/components/admin/AdminPage'
 import { currentUser } from '@/server/auth/guard'
 import { count, many } from '@/server/data'
@@ -39,12 +40,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   if (signer) attention.unshift({ n: waitingForMe, label: 'Waiting for your signature', href: '/admin/signing', hint: 'Open Verification & Signing to sign' })
   return (
     <AdminPage heading="Overview" sp={sp}>
-      <details className="admin-panel" open={todo.some((k) => k.level === 'launch')}>
+      <details className="admin-panel setup-list" open={todo.some((k) => k.level === 'launch')}>
         <summary style={{ cursor: 'pointer', fontWeight: 650 }}>
           Setup checklist <span className="status">{checks.length - todo.length} of {checks.length} ready</span>
         </summary>
         <p className="muted mini" style={{ marginTop: 10 }}>What this server can see of your Vercel, Supabase and email setup. It shows presence only, never a secret value.</p>
-        <table><tbody>
+        <DataTable><tbody>
           {checks.map((k) => (
             <tr key={k.id}>
               <td style={{ width: 28 }} aria-label={k.ok ? 'Ready' : 'To do'}>{k.ok ? '✓' : '!'}</td>
@@ -52,7 +53,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <td style={{ width: 90 }}><span className="status">{k.ok ? 'ready' : k.level === 'launch' ? 'before launch' : 'recommended'}</span></td>
             </tr>
           ))}
-        </tbody></table>
+        </tbody></DataTable>
       </details>
       <h3 style={{ margin: '4px 0 10px' }}>Needs attention</h3>
       <div className="metrics">
@@ -64,13 +65,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </div>
       <div className="dashboard-split">
         <div className="admin-panel"><h3>Recent leads</h3>
-          <table><thead><tr><th>Name</th><th>Type</th><th>Status</th></tr></thead><tbody>
+          <DataTable><thead><tr><th>Name</th><th>Type</th><th>Status</th></tr></thead><tbody>
             {leads.length ? leads.map((l) => <tr key={l.id as number}><td><a href={`/admin/leads/${l.id}`}>{l.name as string}</a></td><td>{l.type as string}</td><td>{label(LEAD_LABEL, l.status)}</td></tr>) : <tr><td colSpan={3}>No leads yet.</td></tr>}
-          </tbody></table></div>
+          </tbody></DataTable></div>
         <div className="admin-panel"><h3>Accounts receivable</h3>
-          <table><thead><tr><th>Invoice</th><th>Status</th><th>Outstanding</th></tr></thead><tbody>
+          <DataTable><thead><tr><th>Invoice</th><th>Status</th><th>Outstanding</th></tr></thead><tbody>
             {invoices.length ? invoices.map((i) => <tr key={i.id as number}><td><a href={`/admin/invoices/${i.id}`}>{i.number as string}</a></td><td>{label(INVOICE_LABEL, i.status)}</td><td>{money(i.outstandingMinor as number, i.currency as string)}</td></tr>) : <tr><td colSpan={3}>No invoices yet.</td></tr>}
-          </tbody></table></div>
+          </tbody></DataTable></div>
       </div>
     </AdminPage>
   )

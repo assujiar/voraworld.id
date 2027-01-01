@@ -1,3 +1,4 @@
+import { Sheet } from '@/components/admin/Sheet'
 import { uploadMediaAction } from '@/actions/content'
 import { AdminPage, Back, type Notices } from '@/components/admin/AdminPage'
 import { many } from '@/server/data'
@@ -10,13 +11,13 @@ export default async function Media({ searchParams }: { searchParams: Promise<No
     <AdminPage heading="Media library" sp={await searchParams}>
       <div className="admin-panel">
         <h3>Upload to media library</h3>
-        <PendingForm action={uploadMediaAction}><Back to="/admin/media" />
+        <Sheet label="Upload image"><PendingForm action={uploadMediaAction}><Back to="/admin/media" />
           <div className="admin-form-grid">
             <div className="field"><label>Image</label><input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/avif" /></div>
             <div className="field"><label>Alt text</label><input name="alt" required /></div>
           </div>
           <AsyncButton className="button">Upload</AsyncButton>
-        </PendingForm>
+        </PendingForm></Sheet>
         <p className="note">Local development stores files in <code>.local-storage</code>. Production requires configured Supabase object storage.</p>
         <div className="editorial-grid">
           {rows.map((m) => (

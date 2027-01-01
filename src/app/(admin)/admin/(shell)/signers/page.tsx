@@ -1,3 +1,5 @@
+import { Sheet } from '@/components/admin/Sheet'
+import { DataTable } from '@/components/admin/DataTable'
 import { cancelSigningRequestAction, createSignerProfileAction, grantAuthorityAction, removeSignerProfileAction, revokeAuthorityAction, revokePasskeyAction } from '@/actions/signing'
 import { AdminPage, fmt, type Notices } from '@/components/admin/AdminPage'
 import { PasskeyRegister } from '@/components/admin/PasskeyRegister'
@@ -35,7 +37,7 @@ export default async function Signers({ searchParams }: { searchParams: Promise<
       ) : null}
       <div className="admin-panel">
         <h4>Signer profiles</h4>
-        <table><thead><tr><th>Name and position</th><th>Account</th><th>State</th><th>Authority</th><th>Passkeys</th></tr></thead><tbody>
+        <DataTable wide={['Account', 'Authority', 'Passkeys']}><thead><tr><th>Name and position</th><th>Account</th><th>State</th><th>Authority</th><th>Passkeys</th></tr></thead><tbody>
           {live.map((p) => {
             const mineAuth = authorities.filter((a) => a.profileId === p.id)
             return (
@@ -71,7 +73,7 @@ export default async function Signers({ searchParams }: { searchParams: Promise<
               </tr>
             )
           })}
-        </tbody></table>
+        </tbody></DataTable>
         {removed.length ? (
           <details style={{ margin: '14px 0' }}>
             <summary className="mini" style={{ cursor: 'pointer' }}>Removed signers ({removed.length})</summary>
@@ -80,19 +82,19 @@ export default async function Signers({ searchParams }: { searchParams: Promise<
           </details>
         ) : null}
         <h4>New signer profile</h4>
-        <PendingForm action={createSignerProfileAction}>
+        <Sheet label="New signer profile"><PendingForm action={createSignerProfileAction}>
           <select name="user_id" required>{users.filter((u) => u.authUserId && !withProfile.has(u.id)).map((u) => <option key={u.id as number} value={u.id as number}>{u.email as string}</option>)}</select>{' '}
           <input name="display_name" placeholder="Full name as it appears on documents" required minLength={3} style={{ width: 260 }} />{' '}
           <input name="position" placeholder="Position" required style={{ width: 200 }} />{' '}
           <AsyncButton className="button">Create profile</AsyncButton>
-        </PendingForm>
+        </PendingForm></Sheet>
       </div>
       {open.length ? (
         <div className="admin-panel"><h4>Open signing requests</h4>
-          <table><thead><tr><th>Reference</th><th>Document</th><th>Purpose</th><th>Expires</th><th /></tr></thead><tbody>
+          <DataTable wide={['Account', 'Authority', 'Passkeys']}><thead><tr><th>Reference</th><th>Document</th><th>Purpose</th><th>Expires</th><th /></tr></thead><tbody>
             {open.map((r) => <tr key={r.id as number}><td>{r.ref as string}</td><td>{r.kind as string} #{r.documentId as number}</td><td>{r.purpose as string}</td><td>{fmt(r.expiresAt as Date)}</td>
               <td><PendingForm action={cancelSigningRequestAction}><input type="hidden" name="request_id" value={r.id as number} /><input type="hidden" name="back" value="/admin/signers" /><AsyncButton className="button-outline">Cancel</AsyncButton></PendingForm></td></tr>)}
-          </tbody></table>
+          </tbody></DataTable>
         </div>
       ) : null}
     </AdminPage>

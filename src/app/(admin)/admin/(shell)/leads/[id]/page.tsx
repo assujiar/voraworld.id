@@ -1,3 +1,5 @@
+import { Sheet } from '@/components/admin/Sheet'
+import { DataTable } from '@/components/admin/DataTable'
 import { notFound } from 'next/navigation'
 import { convertLeadAction, replyLeadAction, updateLeadAction } from '@/actions/crm'
 import { AdminPage, Back, fmt, type Notices } from '@/components/admin/AdminPage'
@@ -45,13 +47,13 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
             <AsyncButton className="button">Save lead</AsyncButton>
           </PendingForm>
           {o.email ? (
-            <PendingForm action={replyLeadAction} style={{ marginTop: 25 }}>
+            <Sheet label="Reply by email"><PendingForm action={replyLeadAction} style={{ marginTop: 25 }}>
               <input type="hidden" name="record" value={o.id} /><Back to={`/admin/leads/${o.id}`} />
               <h3>Reply by email</h3>
               <div className="field"><label>Message to {o.email}</label><textarea name="message" required minLength={2} maxLength={6000} rows={5} /></div>
               <AsyncButton className="button-outline">Send reply</AsyncButton>
               <p className="muted mini" style={{ marginTop: 8 }}>Needs SMTP and the <code>lead_reply</code> notification switched on. The reply is recorded in the activity below.</p>
-            </PendingForm>
+            </PendingForm></Sheet>
           ) : null}
           <h3 style={{ marginTop: 25 }}>Activity</h3>
           {activities.length ? activities.map((a, i) => <p className="mini" key={i}>{fmt(a.createdAt as Date)} · {a.message as string}</p>) : <p className="muted">No notes yet.</p>}
@@ -104,9 +106,9 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
         {quotations.length ? (
           <>
             <h4 style={{ marginTop: 18 }}>Quotations from this lead</h4>
-            <table><thead><tr><th>Number</th><th>Status</th><th>Total</th></tr></thead><tbody>
+            <DataTable><thead><tr><th>Number</th><th>Status</th><th>Total</th></tr></thead><tbody>
               {quotations.map((q) => <tr key={q.id as number}><td><a href={`/admin/quotations/${q.id}`}>{q.number as string}</a></td><td>{QUOTATION_LABEL[q.status as string] ?? (q.status as string)}</td><td>{money(q.totalMinor as number, q.currency as string)}</td></tr>)}
-            </tbody></table>
+            </tbody></DataTable>
           </>
         ) : null}
       </div>

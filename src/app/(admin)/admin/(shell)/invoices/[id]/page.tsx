@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/admin/DataTable'
 import { MilestoneInvoiceEdit } from '@/components/admin/BillingPlanPanel'
 import { canReviseInvoice } from '@/lib/commercial-revision'
 import { notFound } from 'next/navigation'
@@ -49,9 +50,9 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
           {billedDeliveries.length ? <> · Delivery notes: {billedDeliveries.map((d, k) => <span key={d.id as number}>{k ? ', ' : ''}<a href={`/admin/deliveries/${d.id}`}>{d.number as string}</a>{links.find((l) => l.deliveryId === d.id)?.releasedAt ? ' (released)' : ''}</span>)}</> : null}</p>
         {inv.billingMilestoneId ? <p className="note">Milestone billing · <a href={`/admin/quotations/${inv.quotationId}`}>View contract payment schedule and reconciliation</a></p> : null}
         {shipment.length ? <p className="mini muted">{shipment.join(' · ')}</p> : null}
-        <table><thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
+        <DataTable><thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
           {items.map((i) => <tr key={i.id as number}><td>{i.description as string}</td><td>{i.quantity as string}</td><td>{i.unit as string}</td><td>{money(i.priceMinor as number, cur)}</td><td>{money(i.amountMinor as number, cur)}</td></tr>)}
-        </tbody></table>
+        </tbody></DataTable>
         <div className="metrics" style={{ margin: '25px 0' }}>
           <div className="metric"><span>Subtotal</span><strong style={{ fontSize: '1.4rem' }}>{money(inv.subtotalMinor as number, cur)}</strong></div>
           {(inv.discountMinor as number) ? <div className="metric"><span>Discount</span><strong style={{ fontSize: '1.4rem' }}>-{money(inv.discountMinor as number, cur)}</strong></div> : null}
@@ -91,7 +92,7 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
         {open ? <><hr /><RecordPaymentForm invoiceId={id} currency={cur} today={today()} banks={accounts} /></> : null}
         <p className="note mini">Sending the invoice and its pre-payment receipt is not a payment: the balance changes only when a recorded payment is confirmed as funds received.</p>
         <h3 style={{ marginTop: 25 }}>Payments</h3>
-        <table><thead><tr><th>Receipt</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead><tbody>
+        <DataTable title="Amount" plain wide={['Status']}><thead><tr><th>Receipt</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead><tbody>
           {payments.length ? payments.map((p) => (
             <tr key={p.id as number}>
               <td>{p.receiptId ? <a href={`/admin/receipts/${p.receiptId}`}>{p.receiptNumber as string}</a> : '—'}</td>
@@ -116,7 +117,7 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
               </td>
             </tr>
           )) : <tr><td colSpan={4}>No payments yet.</td></tr>}
-        </tbody></table>
+        </tbody></DataTable>
       </div>
       <MailHistory lines={emails} />
       <VerificationPanel kind="invoice" id={id} />

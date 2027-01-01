@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/admin/DataTable'
 import { AdminPage, ListLoad, fmt, type Notices } from '@/components/admin/AdminPage'
 import { many } from '@/server/data'
 
@@ -27,7 +28,7 @@ async function AuditRows() {
   const people = ids.length ? await many('users', (q) => q.in('id', ids), 'id,email') : []
   const who = new Map(people.map((u) => [u.id as number, u.email as string]))
   return (
-      <table><thead><tr><th>When</th><th>By</th><th>Action</th><th>Record</th><th>Details</th></tr></thead><tbody>
+      <DataTable title="Action" wide={['Details']}><thead><tr><th>When</th><th>By</th><th>Action</th><th>Record</th><th>Details</th></tr></thead><tbody>
           {rows.map((r, i) => {
             const object = OBJECTS[r.objectType as string]
             const id = r.objectId as number
@@ -36,6 +37,6 @@ async function AuditRows() {
                 <td>{object?.href ? <a href={object.href(id)}>{object.name} #{id}</a> : `${object?.name ?? readable(r.objectType as string)}${id ? ` #${id}` : ''}`}</td><td>{r.summary as string}</td></tr>
             )
           })}
-        </tbody></table>
+        </tbody></DataTable>
   )
 }

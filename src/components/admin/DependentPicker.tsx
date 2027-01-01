@@ -1,4 +1,5 @@
 'use client'
+import { DataTable } from '@/components/admin/DataTable'
 import { useEffect, useState } from 'react'
 import { AsyncButton } from '@/components/feedback/AsyncButton'
 
@@ -76,7 +77,7 @@ export function DependentPicker({ mode, customers }: { mode: 'delivery' | 'invoi
             <p className="note">This quotation has no delivery note with a recorded proof of delivery yet. Only delivered notes can be billed. <a href={`/admin/deliveries/new?customer=${customer}&quotation=${quotation}`}>Make a delivery note</a></p>
           ) : null}
           {deliveries.state === 'ready' && deliveries.items.length > 0 ? (
-            <table><thead><tr><th></th><th>Delivery note</th><th>Date</th><th>Destination</th><th>Billing</th></tr></thead><tbody>
+            <DataTable><thead><tr><th></th><th>Delivery note</th><th>Date</th><th>Destination</th><th>Billing</th></tr></thead><tbody>
               {deliveries.items.map((d) => (
                 <tr key={d.id}>
                   <td><input type="checkbox" name="delivery" value={d.id} disabled={Boolean(d.billedOn)} checked={picked.includes(d.id)} onChange={(e) => setPicked((p) => e.target.checked ? [...p, d.id] : p.filter((x) => x !== d.id))} aria-label={`Bill ${d.number}`} style={{ width: 'auto', minHeight: 0 }} /></td>
@@ -84,7 +85,7 @@ export function DependentPicker({ mode, customers }: { mode: 'delivery' | 'invoi
                   <td>{d.billedOn ? <>already on <a href={`/admin/invoices/${d.billedOn.id}`}>{d.billedOn.number}</a></> : 'not billed yet'}</td>
                 </tr>
               ))}
-            </tbody></table>
+            </tbody></DataTable>
           ) : null}
         </div>
       ) : null}

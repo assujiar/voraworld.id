@@ -1,4 +1,5 @@
 import { AdminSidebar } from '@/components/admin/AdminSidebar'
+import { AppNav } from '@/components/admin/AppNav'
 import { PushKeeper } from '@/components/admin/PushKeeper'
 import { logout } from '@/actions/auth'
 import { requirePageUser } from '@/server/page-auth'
@@ -16,6 +17,7 @@ export default async function Shell({ children }: { children: React.ReactNode })
         <p className="mini" style={{ color: '#9faeb7', padding: 12 }}>{user.email} · {user.role}</p>
       </AdminSidebar>
       <main className="admin-main">
+        <AppNav />
         <PushKeeper />
         {children}
       </main>
