@@ -104,7 +104,11 @@ describe('security headers and caching', () => {
       expect(h.get('strict-transport-security')).toContain('max-age=')
       const csp = h.get('content-security-policy')!
       for (const d of ["default-src 'self'", "object-src 'none'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'"]) expect(csp).toContain(d)
-      expect(csp).not.toMatch(/https?:\/\/(?!\*\.supabase\.co)/)   // no third-party origins
+      // Only the public pages may reach Google (Tag Manager, Analytics); everything else has no third-party origins.
+      const origins = csp.match(/https?:\/\/[^\s;]+/g) ?? []
+      const google = ['https://www.googletagmanager.com', 'https://*.google-analytics.com', 'https://*.analytics.google.com']
+      expect(origins.filter((o) => o !== 'https://*.supabase.co' && !(p === '/en' && google.includes(o)))).toEqual([])
+      if (p === '/en') expect(csp).toMatch(/script-src [^;]*https:\/\/www\.googletagmanager\.com/)
     }
     expect((await c.get('/admin/login')).headers.get('x-robots-tag')).toContain('noindex')
     expect((await c.get('/static/css/site.css')).headers.get('cache-control')).toContain('max-age=86400')

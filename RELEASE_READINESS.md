@@ -52,10 +52,10 @@ These are not defects in what exists; they are features the brief or the origina
 * **Finance**: no credit notes, refunds, invoice approval chain, bank statement reconciliation, receivables ageing or e-Faktur integration. Invoices and quotations cannot be edited once created: void and create again. Drafts can be issued or voided but not deleted.
 * **PDFs are not cryptographically signed.** The QR proves the issuer's record, not that a PDF's text is unaltered. The standard PDF fonts print only Latin characters (others appear as `?`).
 * **E-meterai** is manual by design; the software does not call a provider or judge a stamp's validity.
-* The **Content-Security-Policy** still allows inline scripts and styles (`'unsafe-inline'`) because Next.js needs them; there are no third-party origins.
+* The **Content-Security-Policy** still allows inline scripts and styles (`'unsafe-inline'`) because Next.js needs them; the only third-party origins are Google Tag Manager and Google Analytics, on the public pages.
 * **Database connection** with `sslmode=require` is encrypted but the server certificate is not verified.
 * Public pages are rendered on every request (no static caching), so latency follows the database region; add caching if traffic requires it.
-* Public analytics fields (GA4, GTM IDs) are stored but nothing is injected into pages; no analytics is wired.
+* Google Tag Manager (container `GTM-MRD25LJL`, set in `src/components/site/GoogleTagManager.tsx`) loads on the public pages of the live site only. The GA4 and GTM ID fields in Site Settings are stored but not used.
 
 ## Owner checklist, in order
 

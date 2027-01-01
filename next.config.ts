@@ -2,20 +2,25 @@ import type { NextConfig } from 'next'
 
 const isProd = process.env.NODE_ENV === 'production'
 
-// No third-party origins are used. Supabase Storage hosts the images uploaded in the admin.
+// No third-party origins are used outside the public site (see publicCsp). Supabase Storage hosts the images uploaded in the admin.
 // Next.js itself needs inline bootstrap scripts, and the dev server needs eval + websockets.
-const csp = [
+const buildCsp = (google: boolean) => [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"}`,
+  `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"}${google ? ' https://www.googletagmanager.com' : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://*.supabase.co",
+  "img-src 'self' data: https://*.supabase.co" + (google ? ' https://www.googletagmanager.com https://*.google-analytics.com' : ''),
   "font-src 'self' data:",
-  `connect-src 'self'${isProd ? '' : ' ws: wss:'}`,
+  `connect-src 'self'${isProd ? '' : ' ws: wss:'}${google ? ' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com' : ''}`,
+  ...(google ? ["frame-src https://www.googletagmanager.com"] : []),
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
 ].join('; ')
+const csp = buildCsp(false)
+// Public pages load Google Tag Manager (components/site/GoogleTagManager.tsx) and may send Google Analytics hits.
+// A tag from another vendor added in the container needs its hosts here too. Admin and private document pages stay closed.
+const publicCsp = buildCsp(true)
 
 const security = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -53,6 +58,8 @@ const config: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: security },
+      // The last matching rule wins for a repeated header.
+      { source: '/:locale(en|id)/:path*', headers: [{ key: 'Content-Security-Policy', value: publicCsp }] },
       { source: '/verify/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Cache-Control', value: 'no-store' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
       // The receiver's phone: geolocation may be asked for (the form makes it optional); the camera is reached through the file input, which needs no policy.
       { source: '/:locale(en|id)/track', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Cache-Control', value: 'no-store' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },

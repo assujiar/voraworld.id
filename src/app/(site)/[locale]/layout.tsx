@@ -6,6 +6,7 @@ import { NavProgress } from '@/components/feedback/NavProgress'
 import { PublicInteractions } from '@/components/site/PublicInteractions'
 import { VoraAgent } from '@/components/site/VoraAgent'
 import { PublicMotion } from '@/components/atelier/PublicMotion'
+import { GoogleTagManager, GoogleTagManagerNoScript } from '@/components/site/GoogleTagManager'
 import { Header } from '@/components/site/Header'
 import { OrganizationData, SiteFooter, SiteHeader } from '@/components/site/Chrome'
 import { isLocale, makeT } from '@/content'
@@ -30,6 +31,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   return (
     <html lang={locale}>
       <head>
+        <GoogleTagManager />
         <link rel="preload" href="/static/fonts/archivo-latin-wdth.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="stylesheet" href="/static/css/site.css" />
         <link rel="stylesheet" href="/static/css/vora.css?v=15" />
@@ -49,6 +51,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
         </>}
       </head>
       <body className="v-body">
+        <GoogleTagManagerNoScript />
         <Suspense fallback={null}><NavProgress /><PublicMotion /><PublicInteractions /></Suspense>
         <a className="v-skip" href="#main">{t('Skip to content', 'Langsung ke konten')}</a>
         {/* The frame is sent at once; what needs the database streams in behind it (see components/site/Chrome.tsx). Until the menu is there the header shows the brand without it. */}
