@@ -40,6 +40,7 @@ Project `voraworld.id` (team VORAWORLD) > Settings:
 * *Git:* repository `voraworld/voraworld.id`, **Production Branch `main`**.
 * *General / Build:* Framework Preset **Next.js**, **Root Directory empty**, Build Command / Output Directory / Install Command left on default.
 * *Deployment Protection:* **Vercel Authentication off for Production** (otherwise visitors are asked to log in to Vercel).
+* *Function region:* set in `vercel.json` (`dub1`, Dublin) because the Supabase project is in `eu-west-1` (Ireland). If the database moves, change `regions` with it: every page makes several reads, and each one pays the distance.
 
 ## 6. Vercel: environment variables (Production)
 

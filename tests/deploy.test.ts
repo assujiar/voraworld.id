@@ -49,6 +49,9 @@ describe('vercel.json', () => {
     expect(config.framework).toBe('nextjs')
     for (const legacy of ['builds', 'routes', 'version', 'functions', 'rewrites']) expect(config, legacy).not.toHaveProperty(legacy)
   })
+  it('runs the functions in Dublin, next to the Supabase project (eu-west-1): the default region is in the USA and adds about 0.3 s to every read', () => {
+    expect(config.regions).toEqual(['dub1'])
+  })
   it('schedules one daily retry of queued email, against a route that exists and requires the cron secret', () => {
     expect(config.crons).toEqual([{ path: '/internal/mail/dispatch', schedule: '0 3 * * *' }])
     expect(config.crons[0].schedule.split(' ')).toHaveLength(5)

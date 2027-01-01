@@ -7,12 +7,22 @@ import { INVOICE_LABEL, LEAD_LABEL, label } from '@/server/finance/labels'
 import { money } from '@/server/money'
 import { setupChecklist } from '@/server/setup-check'
 
+/** The signer profile of the person looking, when they have one, and how many documents wait for their signature. */
+async function signingFor() {
+  const me = await currentUser()
+  const profile = me ? await profileOfUser(me.id) : undefined
+  const signer = profile && profile.status !== 'removed' ? profile : undefined
+  const waitingForMe = signer ? await count('signing_requests', (f) => f.eq('signer_profile_id', signer.id).eq('status', 'pending').neq('created_by', me?.id ?? 0).gt('expires_at', new Date().toISOString())) : 0
+  return { signer, waitingForMe }
+}
+
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Notices> }) {
   const sp = await searchParams
-  const checks = await setupChecklist()
-  const todo = checks.filter((k) => !k.ok)
   // What needs a person's attention now. Every number is a live count of real records and links to the list that holds them.
-  const [newLeads, toValidate, awaitingProof, unpaid, awaitingFunds, awaitingStamp, awaitingPrepaymentStamp, mailFailed, leads, invoices] = await Promise.all([
+  // Everything is asked for at the same time: each round trip to the database is a wait, so a question only waits for another when it needs its answer.
+  const [checks, { signer, waitingForMe }, newLeads, toValidate, awaitingProof, unpaid, awaitingFunds, awaitingStamp, awaitingPrepaymentStamp, mailFailed, leads, invoices] = await Promise.all([
+    setupChecklist(),
+    signingFor(),
     count('leads', (f) => f.eq('status', 'new')),
     count('quotations', (f) => f.eq('status', 'customer_approved')),
     count('deliveries', (f) => f.eq('status', 'issued')),
@@ -24,10 +34,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     many('leads', (f) => f.order('id', { ascending: false }), 'id,name,type,status', 8),
     many('invoices', (f) => f.order('id', { ascending: false }), 'id,number,status,outstanding_minor,currency', 8),
   ])
-  const me = await currentUser()
-  const profile = me ? await profileOfUser(me.id) : undefined
-  const signer = profile && profile.status !== 'removed' ? profile : undefined
-  const waitingForMe = signer ? await count('signing_requests', (f) => f.eq('signer_profile_id', signer.id).eq('status', 'pending').neq('created_by', me?.id ?? 0).gt('expires_at', new Date().toISOString())) : 0
+  const todo = checks.filter((k) => !k.ok)
   const attention: Array<{ n: number; label: string; href: string; hint: string }> = [
     { n: newLeads, label: 'New leads', href: '/admin/leads?status=new', hint: 'Not contacted yet' },
     { n: toValidate, label: 'Quotations to validate', href: '/admin/quotations?status=customer_approved', hint: 'The customer has signed; check the signature and stamp' },
